@@ -1,10 +1,4 @@
-/**
- * 👥 views/groups/groups.js - نظام المجموعات (الإصدار 5.0.0)
- * ============================================================================
- * المسؤولية: قائمة المجموعات + صفحة عرض المجموعة (محادثة، دروس، امتحانات، أعضاء).
- * الوصول للبيانات عبر api.js فقط، والتواصل مع باقي النظام عبر Event Bus.
- * ============================================================================
- */
+/* views/groups/groups.js | 👥 views/groups/groups.js - نظام المجموعات (الإصدار | الإصدار 5.0.0 */
 
 import { getCurrentUser, isTeacher, isModerator } from '../../js/core/session.js';
 import {
@@ -1073,7 +1067,7 @@ function startMessagesSubscription() {
   const local = view;
   const { els } = local;
   els.chatState.hidden = false;
-  els.chatState.innerHTML = '<span class="grp-spinner" aria-hidden="true"></span><span>جاري تحميل الرسائل...</span>';
+  els.chatState.innerHTML = '<span class="bio-loader bio-loader--auto bio-loader--sm" role="status" aria-label="جاري التحميل"></span><span>جاري تحميل الرسائل...</span>';
 
   subscribeToGroupMessages(
     local.groupId,
@@ -1496,7 +1490,7 @@ async function openAddContentModal(type) {
   els.contentTitle.textContent = type === 'lesson' ? 'إضافة دروس للمجموعة' : 'إضافة امتحانات للمجموعة';
   els.contentSearch.placeholder = type === 'lesson' ? 'ابحث في عناوين الدروس...' : 'ابحث في عناوين الامتحانات...';
   updateContentConfirm();
-  els.contentList.innerHTML = '<div class="grp-list-state"><span class="grp-spinner" aria-hidden="true"></span><span>جاري تحميل المحتوى...</span></div>';
+  els.contentList.innerHTML = '<div class="grp-list-state"><span class="bio-loader bio-loader--auto bio-loader--sm" role="status" aria-label="جاري التحميل"></span><span>جاري تحميل المحتوى...</span></div>';
   view.modals.content.open();
 
   const local = view;

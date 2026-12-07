@@ -1,0 +1,1148 @@
+/* views/notifications/notifications.css | نظام الإشعارات (الجرس + اللوحة السريعة + العنصر المشترك + صفحة الإشعارات) | الإصدار 5.0.0 */
+
+/* ==== 1. زر الجرس والشارة ==== */
+.notification-bell {
+  position: relative;
+  margin-inline-start: var(--space-2);
+}
+
+.notification-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: var(--space-1);
+  border: none;
+  border-radius: var(--border-radius-md);
+  background: transparent;
+  color: var(--text-primary-light);
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.notification-btn:hover,
+.notification-btn.active,
+.notification-btn[aria-expanded="true"] {
+  background-color: var(--hover-light);
+  color: var(--primary);
+}
+
+.notification-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.notification-badge {
+  position: absolute;
+  top: -2px;
+  inset-inline-end: -4px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--border-radius-full);
+  background-color: var(--error);
+  color: var(--on-error);
+  font-size: calc(var(--font-size-xs) * 0.85);
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--shadow-sm);
+  transform: translate(-30%, -30%);
+  pointer-events: none;
+  animation: badgePop 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+.notification-badge:empty,
+.notification-badge[hidden] {
+  display: none;
+}
+
+/* ==== 2. اللوحة السريعة ==== */
+.notifications-panel {
+  position: fixed;
+  top: calc(var(--navbar-height) + 10px);
+  inset-inline-end: 10px;
+  z-index: var(--z-notifications, 1090);
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100vw - 20px));
+  max-height: min(75vh, 640px);
+  overflow: hidden;
+  direction: rtl;
+  background-color: var(--surface-light);
+  border: 1px solid var(--border-color-light);
+  border-radius: var(--border-radius-xl);
+  box-shadow: var(--shadow-xl);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-8px) scale(0.98);
+  transform-origin: top left;
+  transition: transform 0.25s var(--ease-out),
+              opacity 0.2s ease,
+              visibility 0s linear 0.25s;
+}
+
+.notifications-panel.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.notifications-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-color-light);
+  background-color: var(--surface-light);
+}
+
+.notifications-header__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.notifications-header h2 {
+  margin: 0;
+  font-family: var(--font-family-arabic);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--text-primary-light);
+}
+
+.notifications-count {
+  padding: 2px var(--space-2);
+  border-radius: var(--border-radius-full);
+  background-color: var(--brand-tint-strong);
+  color: var(--primary);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.notifications-count[hidden] {
+  display: none;
+}
+
+.notifications-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.notifications-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: var(--border-radius-md);
+  background: transparent;
+  color: var(--text-secondary-light);
+  font-size: var(--font-size-base);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.notifications-icon-btn:hover:not(:disabled) {
+  background-color: var(--hover-light);
+  color: var(--primary);
+}
+
+.notifications-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.notifications-icon-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.notifications-close-btn {
+  display: none;
+}
+
+.notifications-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: var(--background-light);
+  scrollbar-width: thin;
+  scrollbar-color: var(--primary) transparent;
+}
+
+.notifications-footer {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border-color-light);
+  background-color: var(--surface-light);
+}
+
+.view-all-notifications {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--border-radius-md);
+  background: none;
+  color: var(--primary);
+  font-family: var(--font-family-arabic);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.view-all-notifications:hover {
+  background-color: var(--hover-light);
+}
+
+.view-all-notifications:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ==== 3. عنصر الإشعار المشترك (اللوحة + الصفحة) ==== */
+.notification-item {
+  --notif-color: var(--primary);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-color-light);
+  border-inline-start: 3px solid transparent;
+  background-color: var(--surface-light);
+  transition: background-color var(--transition-fast);
+}
+
+.notification-item:last-child {
+  border-bottom: none;
+}
+
+.notification-item[data-link] {
+  cursor: pointer;
+}
+
+.notification-item:hover {
+  background-color: var(--hover-light);
+}
+
+.notification-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.notification-item.unread {
+  border-inline-start-color: var(--primary);
+  background-color: var(--brand-tint);
+}
+
+.notification-item.unread:hover {
+  background-color: var(--hover-light);
+}
+
+.notification-item.selected {
+  background-color: var(--brand-tint-strong);
+}
+
+.notification-item--enter {
+  animation: notificationSlideIn 0.3s ease-out;
+}
+
+.notification-item[data-type="success"]   { --notif-color: var(--success-text); }
+.notification-item[data-type="info"]      { --notif-color: var(--info-text); }
+.notification-item[data-type="warning"]   { --notif-color: var(--warning-text); }
+.notification-item[data-type="alert"]     { --notif-color: var(--error-text); }
+.notification-item[data-type="exam"]      { --notif-color: var(--primary); }
+.notification-item[data-type="lesson"]    { --notif-color: var(--notif-lesson); }
+.notification-item[data-type="comment"]   { --notif-color: var(--notif-comment); }
+.notification-item[data-type="like"]      { --notif-color: var(--notif-like); }
+.notification-item[data-type="complaint"] { --notif-color: var(--notif-complaint); }
+.notification-item[data-type="system"]    { --notif-color: var(--text-secondary-light); }
+.notification-item[data-type="default"]   { --notif-color: var(--text-tertiary-light); }
+
+.notification-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--border-radius-full);
+  background-color: rgba(var(--primary-rgb), 0.1);
+  background-color: color-mix(in srgb, var(--notif-color) 14%, transparent);
+  color: var(--notif-color);
+  font-size: var(--font-size-lg);
+}
+
+.notification-icon--avatar {
+  position: relative;
+  overflow: visible;
+  background: none;
+}
+
+.notification-icon--avatar .avatar-wrapper {
+  pointer-events: none;
+}
+
+.notification-type-badge {
+  position: absolute;
+  inset-block-end: -2px;
+  inset-inline-end: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--border-radius-full);
+  border: 2px solid var(--surface-light);
+  background-color: var(--notif-color);
+  color: var(--surface-light);
+  font-size: calc(var(--font-size-xs) * 0.65);
+}
+
+.notification-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.notification-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.notification-title {
+  margin: 0;
+  font-family: var(--font-family-arabic);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text-primary-light);
+  overflow-wrap: anywhere;
+}
+
+.notification-item.read .notification-title {
+  font-weight: 600;
+  color: var(--text-secondary-light);
+}
+
+.notification-time {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary-light);
+  white-space: nowrap;
+}
+
+.notification-message {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  color: var(--text-secondary-light);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.notif-select-chk {
+  flex-shrink: 0;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.notif-select-chk:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--border-radius-sm);
+}
+
+.notification-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-self: center;
+  gap: var(--space-1);
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.notification-item:hover .notification-actions,
+.notification-item:focus-within .notification-actions {
+  opacity: 1;
+}
+
+.notif-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--border-radius-md);
+  background: none;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.notif-action-btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.notif-action-btn.mark-read-btn {
+  color: var(--success-text);
+}
+
+.notif-action-btn.mark-read-btn:hover {
+  background-color: rgba(var(--success-rgb), 0.14);
+}
+
+.notif-action-btn.delete-btn {
+  color: var(--error-text);
+}
+
+.notif-action-btn.delete-btn:hover {
+  background-color: rgba(var(--error-rgb), 0.14);
+}
+
+@media (hover: none) {
+  .notification-actions {
+    flex-direction: column;
+    opacity: 1;
+  }
+
+  .notif-action-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* ==== 4. حالات العرض: فارغ / خطأ / تحميل ==== */
+.notifications-empty,
+.notifications-error {
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  color: var(--text-secondary-light);
+}
+
+.notifications-empty .empty-icon,
+.notifications-error .error-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto var(--space-3);
+  border-radius: var(--border-radius-full);
+  font-size: var(--font-size-3xl);
+}
+
+.notifications-empty .empty-icon {
+  background-color: var(--brand-tint);
+  color: var(--primary);
+}
+
+.notifications-error .error-icon {
+  background-color: rgba(var(--error-rgb), 0.1);
+  color: var(--error-text);
+}
+
+.notifications-empty h3 {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-family-arabic);
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: var(--text-primary-light);
+}
+
+.notifications-empty p,
+.notifications-error p {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  color: var(--text-secondary-light);
+}
+
+.notifications-error .retry-btn {
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--border-radius-md);
+  background-color: var(--primary);
+  color: var(--on-primary);
+  font-family: var(--font-family-arabic);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.notifications-error .retry-btn:hover {
+  background-color: var(--primary-dark);
+}
+
+.notifications-error .retry-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.notification-skeleton-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-color-light);
+}
+
+.notification-skeleton-item .sk-avatar,
+.notification-skeleton-item .sk-line {
+  background: linear-gradient(90deg,
+    var(--border-color-light) 25%,
+    var(--background-light) 50%,
+    var(--border-color-light) 75%);
+  background-size: 200% 100%;
+  animation: loading 1.5s infinite;
+}
+
+.notification-skeleton-item .sk-avatar {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.notification-skeleton-item .sk-lines {
+  flex: 1;
+  min-width: 0;
+}
+
+.notification-skeleton-item .sk-line {
+  height: var(--font-size-sm);
+  margin-bottom: var(--space-2);
+  border-radius: var(--border-radius-sm);
+}
+
+.notification-skeleton-item .sk-line.sk-short {
+  width: 60%;
+  margin-bottom: 0;
+}
+
+/* ==== 5. الشاشات الصغيرة ==== */
+@media not all and (min-width: 992px) and (hover: hover) and (pointer: fine) {
+  .notifications-panel {
+    inset-inline: 2%;
+    width: auto;
+    top: calc(var(--navbar-height) + 6px);
+    max-height: calc(100vh - var(--navbar-height) - var(--bottom-nav-height) - 24px);
+    max-height: calc(100dvh - var(--navbar-height) - var(--bottom-nav-height) - 24px);
+  }
+
+  .notifications-close-btn {
+    display: flex;
+  }
+
+  .notification-item {
+    padding: var(--space-3);
+  }
+}
+
+@media (max-width: 480px) {
+  .notification-icon:not(.notification-icon--avatar) {
+    width: 38px;
+    height: 38px;
+    font-size: var(--font-size-base);
+  }
+}
+
+/* ==== 6. تقليل الحركة ==== */
+@media (prefers-reduced-motion: reduce) {
+  .notifications-panel {
+    transform: none;
+    transition: opacity 0.01s, visibility 0s;
+  }
+
+  .notification-item--enter,
+  .notification-badge,
+  .notification-skeleton-item .sk-avatar,
+  .notification-skeleton-item .sk-line {
+    animation: none;
+  }
+}
+
+/* ==== 7. المتغيرات المحلية للصفحة (تقرأ من Brand Surface Tokens ولا تعيد تعريفها) ==== */
+.np-page {
+  --np-border: var(--brand-border);
+  --np-border-strong: var(--brand-border-strong);
+  --np-gradient: var(--brand-gradient);
+  --np-glow: var(--brand-glow);
+  --np-tint: var(--brand-tint);
+  --np-tint-strong: var(--brand-tint-strong);
+  --np-card-radius: var(--brand-card-radius);
+  --np-icon-size: var(--brand-icon-size);
+  --np-max-width: 820px;
+  --np-tap-size: 40px;
+  --np-clear-size: 28px;
+}
+
+@media (pointer: coarse) {
+  .np-page {
+    --np-tap-size: var(--modals-min-touch);
+    --np-clear-size: 36px;
+  }
+}
+
+/* ==== 8. حاوية الصفحة (حركة الدخول يتولاها الـ router عبر animations.css) ==== */
+.np-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--np-max-width);
+  margin-inline: auto;
+  padding-block: var(--space-4) var(--space-6);
+  padding-inline: max(var(--space-4), env(safe-area-inset-right, 0px)) max(var(--space-4), env(safe-area-inset-left, 0px));
+  font-family: var(--font-family-arabic);
+}
+
+.np-page [hidden] {
+  display: none;
+}
+
+/* ==== 9. مسار التنقل ==== */
+.np-breadcrumb-list {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
+}
+
+.np-breadcrumb-item {
+  display: flex;
+  align-items: center;
+  color: var(--text-secondary-light);
+}
+
+.np-breadcrumb-item:not(:last-child)::after {
+  content: '/';
+  margin-inline: var(--space-2);
+  color: var(--text-tertiary-light);
+  font-size: var(--font-size-xs);
+}
+
+.np-breadcrumb-item.active {
+  color: var(--text-primary-light);
+  font-weight: 600;
+}
+
+.np-breadcrumb-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.np-breadcrumb-link:hover {
+  color: var(--primary-dark);
+  text-decoration: none;
+}
+
+.np-breadcrumb-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ==== 10. الهيدر والأزرار ==== */
+.np-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: var(--space-6);
+  border: var(--border-width) solid var(--np-border);
+  border-radius: var(--np-card-radius);
+  background:
+    radial-gradient(60% 140% at 100% 0%, rgba(var(--primary-rgb), 0.14), transparent 60%),
+    radial-gradient(50% 120% at 0% 100%, rgba(var(--accent-rgb), 0.12), transparent 60%),
+    var(--surface-light);
+  box-shadow: var(--shadow-sm);
+}
+
+.np-header-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+}
+
+.np-header-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.np-page-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--font-size-3xl);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text-primary-light);
+}
+
+.np-title-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--np-icon-size);
+  height: var(--np-icon-size);
+  border-radius: var(--border-radius-base);
+  background: var(--np-gradient);
+  color: var(--on-primary);
+  font-size: var(--font-size-xl);
+  box-shadow: 0 8px 20px var(--np-glow);
+}
+
+.np-page-subtitle {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--text-secondary-light);
+  font-size: var(--font-size-base);
+}
+
+.np-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.np-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--np-tap-size);
+  padding: var(--space-2) var(--space-4);
+  border: 1.5px solid var(--np-border-strong);
+  border-radius: var(--border-radius-full);
+  background-color: var(--surface-light);
+  color: var(--primary);
+  font-family: var(--font-family-arabic);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--duration-base) var(--ease-spring),
+              background-color var(--duration-fast) var(--transition-ease),
+              border-color var(--duration-fast) var(--transition-ease),
+              color var(--duration-fast) var(--transition-ease);
+}
+
+.np-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background-color: var(--np-tint);
+}
+
+.np-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.np-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.np-btn[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: progress;
+  pointer-events: none;
+}
+
+.np-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.np-btn--danger {
+  border-color: rgba(var(--error-rgb), 0.4);
+  color: var(--error-text);
+}
+
+.np-btn--danger:hover:not(:disabled) {
+  border-color: var(--error);
+  background-color: rgba(var(--error-rgb), 0.1);
+}
+
+.np-btn--danger:focus-visible {
+  outline-color: var(--error);
+}
+
+/* ==== 11. شريط التصنيف والبحث ==== */
+.np-toolbar {
+  position: sticky;
+  top: var(--navbar-height);
+  z-index: 5;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  background-color: var(--background-light);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.np-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.np-tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+.np-tab,
+.np-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  min-height: var(--np-tap-size);
+  padding: var(--space-2) var(--space-4);
+  border: 1.5px solid var(--np-border-strong);
+  border-radius: var(--border-radius-full);
+  background-color: var(--surface-light);
+  color: var(--text-secondary-light);
+  font-family: var(--font-family-arabic);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--duration-base) var(--ease-spring),
+              background-color var(--duration-fast) var(--transition-ease),
+              border-color var(--duration-fast) var(--transition-ease),
+              color var(--duration-fast) var(--transition-ease),
+              box-shadow var(--duration-base) var(--ease-out);
+}
+
+.np-tab:hover,
+.np-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.np-tab:active,
+.np-chip:active {
+  transform: scale(0.96);
+}
+
+.np-tab.active {
+  border-color: transparent;
+  background: var(--np-gradient);
+  color: var(--on-primary);
+  font-weight: 700;
+  box-shadow: 0 10px 24px -8px var(--np-glow), inset 0 1px 0 var(--on-brand-soft);
+}
+
+.np-chip.active {
+  border-color: var(--primary);
+  background-color: var(--np-tint-strong);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.np-tab:focus-visible,
+.np-chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.np-tab__badge {
+  min-width: 1.25rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--border-radius-full);
+  background-color: var(--error);
+  color: var(--on-error);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.np-search {
+  position: relative;
+  width: 100%;
+  border-radius: var(--border-radius-full);
+  transition: box-shadow var(--duration-base) var(--ease-out);
+}
+
+.np-search:focus-within {
+  box-shadow: var(--brand-focus-ring), 0 10px 26px -8px var(--np-glow);
+}
+
+.np-search__icon {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: var(--space-4);
+  z-index: 1;
+  transform: translateY(-50%);
+  color: var(--text-tertiary-light);
+  font-size: var(--font-size-sm);
+  pointer-events: none;
+  transition: color var(--duration-fast) var(--transition-ease);
+}
+
+.np-search:focus-within .np-search__icon {
+  color: var(--primary);
+}
+
+.np-search__input {
+  width: 100%;
+  height: var(--np-tap-size);
+  padding-block: var(--space-2);
+  padding-inline-start: calc(var(--space-4) + 24px);
+  padding-inline-end: calc(var(--space-2) + var(--np-clear-size) + var(--space-1));
+  border: 1.5px solid var(--border-color-light);
+  border-radius: var(--border-radius-full);
+  background-color: var(--surface-light);
+  color: var(--text-primary-light);
+  font-family: var(--font-family-arabic);
+  font-size: 1rem;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color var(--duration-fast) var(--transition-ease);
+}
+
+.np-search__input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.np-search__input::placeholder {
+  color: var(--text-tertiary-light);
+}
+
+.np-search__input::-webkit-search-cancel-button,
+.np-search__input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  display: none;
+}
+
+.np-search__clear {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: var(--space-2);
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--np-clear-size);
+  height: var(--np-clear-size);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-tertiary-light);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--transition-ease),
+              color var(--duration-fast) var(--transition-ease);
+}
+
+.np-search__clear:hover,
+.np-search__clear:active {
+  background-color: rgba(var(--error-rgb), 0.12);
+  color: var(--error-text);
+}
+
+.np-search__clear:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ==== 12. بطاقة القائمة ==== */
+.np-card {
+  overflow: hidden;
+  border: var(--border-width) solid var(--np-border);
+  border-radius: var(--np-card-radius);
+  background-color: var(--surface-light);
+  box-shadow: var(--shadow-sm);
+}
+
+.np-bulkbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-width) solid var(--border-color-light);
+  background-color: var(--np-tint);
+}
+
+.np-selectall {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--np-tap-size);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-secondary-light);
+  cursor: pointer;
+}
+
+.np-selectall input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.np-selectall input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--border-radius-sm);
+}
+
+.np-group-title {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-width) solid var(--border-color-light);
+  background-color: var(--background-light);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--text-tertiary-light);
+}
+
+.np-list .notification-item {
+  padding: var(--space-4);
+}
+
+.np-list .notification-message {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+}
+
+.np-list .notifications-empty,
+.np-list .notifications-error {
+  padding-block: var(--space-12);
+}
+
+.np-more {
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border-width) solid var(--border-color-light);
+  text-align: center;
+}
+
+.np-more__btn {
+  min-height: var(--np-tap-size);
+  padding: var(--space-2) var(--space-5);
+  border: 1.5px solid var(--np-border-strong);
+  border-radius: var(--border-radius-full);
+  background-color: var(--surface-light);
+  color: var(--primary);
+  font-family: var(--font-family-arabic);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--transition-ease),
+              border-color var(--duration-fast) var(--transition-ease);
+}
+
+.np-more__btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background-color: var(--np-tint);
+}
+
+.np-more__btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.np-more__btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ==== 13. الشاشات الصغيرة ==== */
+@media (max-width: 767px) {
+  .np-header {
+    padding: var(--space-4);
+  }
+
+  .np-page-title {
+    font-size: var(--font-size-2xl);
+  }
+
+  .np-actions {
+    width: 100%;
+  }
+
+  .np-actions .np-btn {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .np-list .notification-item {
+    padding: var(--space-3);
+  }
+}
+
+/* ==== 14. تقليل الحركة ==== */
+@media (prefers-reduced-motion: reduce) {
+  .np-btn,
+  .np-tab,
+  .np-chip,
+  .np-search,
+  .np-search__input,
+  .np-more__btn {
+    transition: none;
+  }
+
+  .np-btn:active:not(:disabled),
+  .np-tab:active,
+  .np-chip:active {
+    transform: none;
+  }
+}

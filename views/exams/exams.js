@@ -1,4 +1,4 @@
-/* مدير صفحتي قائمة الامتحانات وأداء الامتحان - v5.2.0 */
+/* views/exams/exams.js | مدير صفحتي قائمة الامتحانات وأداء الامتحان | الإصدار 5.0.0 */
 
 import { getCurrentUser, isTeacher, isModerator } from '../../js/core/session.js';
 import {
@@ -6,6 +6,8 @@ import {
     getExamFullData,
     saveExamResult,
     updateUserExamScore,
+    computeProfileLevel,
+    getUserById,
     getUnits,
     getUserExamResultsMap,
     getActiveSemesterFor,
@@ -15,7 +17,6 @@ import {
 import { EventBus } from '../../js/core/event-bus.js';
 
 // ==== 1. الثوابت والتكوين ====
-// يجب أن تطابق STAGES/GRADES/SEMESTERS في exam-manager.js (لم تُستورد حتى لا نفرض تحميله على كل مستخدم)
 const HIERARCHY = {
     stages: [
         { value: 'إعدادي', label: 'الإعدادي' },
@@ -34,14 +35,11 @@ const HIERARCHY = {
 
 const CONFIG = {
     EXAMS_PER_PAGE: 12,
-    // عدد الامتحانات المجلوبة دفعة واحدة ليعمل الفلتر والترتيب على مجموعة كاملة
     FETCH_LIMIT: 200,
     SKELETON_COUNT: 6,
     SEARCH_DEBOUNCE_MS: 200,
     SCROLL_THRESHOLD: 250,
-    // درجة النجاح بالنسبة المئوية
     PASS_THRESHOLD: 50,
-    // آخر ثوانٍ يتحوّل فيها المؤقت إلى حالة التنبيه
     TIMER_WARNING_SEC: 120,
     SESSION_PREFIX: 'biologist_exam_session_v1',
     PAGE_TYPE_LIST: 'list',
@@ -69,7 +67,6 @@ const INITIAL_STATE = () => ({
     examId: null,
     currentUser: null,
 
-    // ---- القائمة ----
     exams: [],
     units: [],
     filteredExams: [],
@@ -81,7 +78,6 @@ const INITIAL_STATE = () => ({
     activeUnitId: null,
     studentSemester: null,
     examResultsMap: {},
-    // سياق تصفح المعلم فقط، لا علاقة له بما يظهر فعليًا للطلاب
     activeStage: null,
     activeGrade: null,
     workingSemester: null,
@@ -92,7 +88,6 @@ const INITIAL_STATE = () => ({
     searchDebounceTimer: null,
     scrollHandler: null,
 
-    // ---- أداء الامتحان ----
     examMeta: null,
     questions: [],
     previousBest: null,
@@ -170,8 +165,6 @@ function canStudentAccessExam(meta) {
     return true;
 }
 
-// امتحان الدرس لا يُفتح للطالب قبل إكمال مشاهدة الدرس (نفس شرط صفحة الدرس)
-// الخطأ في الجلب أو درس محذوف لا يقفل الامتحان
 async function isLessonExamUnlocked(meta) {
     const user = state.currentUser;
     if (!meta?.lesson_id || !isStudentUser(user)) return true;
@@ -441,7 +434,6 @@ function setupUIForList() {
         }
     }
 
-    // الطالب يرى فصله الحالي فقط، فلا معنى لتصنيفَي الترم الأول/الثاني
     if (!isAdmin) {
         state.elements.categoryBtns?.forEach(btn => {
             if (btn.dataset.category === 'first' || btn.dataset.category === 'second') {
@@ -449,7 +441,6 @@ function setupUIForList() {
             }
         });
     }
-    // الامتحانات المكتملة تخص الطالب وحده
     if (!isStudentUser(user)) {
         state.elements.categoryBtns?.forEach(btn => {
             if (btn.dataset.category === 'completed') btn.style.display = 'none';
@@ -480,8 +471,6 @@ function renderStudentSubtitle() {
 }
 
 // ==== 6. جلب بيانات القائمة ====
-// التصفية بالمرحلة والصف والفصل تتم هنا لا في الخادم، لأن getExams يفهم القيم الإنجليزية فقط
-// ويتجاهل العربية بصمت فكان الطالب يرى امتحانات كل المراحل
 
 async function loadInitialListData() {
     await loadListData();
@@ -489,7 +478,6 @@ async function loadInitialListData() {
 
 async function loadListData() {
     if (state.isLoading) {
-        // طلب إعادة تحميل أثناء تحميل جارٍ يُؤجَّل بدل أن يُتجاهل
         state.pendingReload = true;
         return;
     }
@@ -527,7 +515,6 @@ async function loadListData() {
             };
         });
 
-        // فشل جلب الوحدات لا يمنع عرض الامتحانات
         const units = await fetchUnits().catch(error => {
             console.error('❌ [exams] فشل جلب الوحدات:', error);
             return [];
@@ -538,7 +525,6 @@ async function loadListData() {
             self.activeUnitId = null;
         }
 
-        // ننهي حالة التحميل قبل الرسم لتظهر حالة "لا توجد امتحانات" عند الحاجة
         self.isLoading = false;
         applyFiltersAndRender();
         renderUnitsCarousel();
@@ -565,7 +551,6 @@ async function loadListData() {
 }
 
 function filterByAudience(exams) {
-    // امتحانات الدروس تظهر داخل دروسها فقط ولا تدخل قائمة الامتحانات
     exams = (exams || []).filter(exam => !exam.lesson_id);
 
     const user = state.currentUser;
@@ -873,7 +858,6 @@ function createExamCard(exam, isAdmin, isKnown = false) {
             <div class="exam-card-body">
                 <div class="exam-card-header">
                     <h3 class="exam-title">${escapeHtml(exam.title)}</h3>
-                    ${exam.description ? `<p class="exam-description">${escapeHtml(exam.description)}</p>` : ''}
                 </div>
                 ${metaHtml}
                 ${progressHtml}
@@ -1046,7 +1030,6 @@ function updateClearFiltersButton() {
     btn.style.display = hasActive ? 'inline-flex' : 'none';
 }
 
-// ملخص الطالب يُحسب من نتائجه داخل نطاق امتحاناته فيتطابق دائماً مع ما يراه في البطاقات
 function updateStatsSummary() {
     if (!state.elements.statsSummary ||
         state.elements.statsSummary.style.display === 'none') return;
@@ -1187,7 +1170,6 @@ function clearAllFilters() {
 }
 
 // ==== 10. شجرة تنقّل المعلم ====
-// للتصفح فقط ولا تغيّر الفصل الذي يراه الطلاب
 
 function renderTeacherCategoryTree() {
     const container = state.elements.categoriesContainer;
@@ -1304,13 +1286,12 @@ async function toggleGradeContext(stage, grade) {
 
     if (isSame) return;
 
-    // الفصل الحي يُعرض كتنبيه فقط بدون تأثير على أي فلترة
     const cacheKey = `${stage}_${grade}`;
     if (state.liveSemesterCache[cacheKey] === undefined) {
         let live = null;
         try {
             live = normalizeSemester(await getActiveSemesterFor(stage, grade)) || null;
-        } catch (_) { /* التلميح اختياري */ }
+        } catch (_) { }
         if (self !== state) return;
         state.liveSemesterCache[cacheKey] = live;
         renderTeacherCategoryTree();
@@ -1358,7 +1339,6 @@ async function loadExamData(examId) {
             return;
         }
 
-        // امتحان الدرس لا يُفتح قبل إكمال الدرس
         if (!(await isLessonExamUnlocked(data.meta))) {
             if (state !== self) return;
             showToast('أكمل مشاهدة الدرس أولاً لفتح امتحانه', 'warning');
@@ -1388,7 +1368,6 @@ async function loadExamData(examId) {
 }
 
 function setupUIForView() {
-    // المعلم والمشرف في وضع معاينة: لا تُحفظ نتائجهم
     state.elements.submitBtn?.setAttribute('data-preview', String(!isStudentUser(state.currentUser)));
 }
 
@@ -1469,7 +1448,6 @@ function bindViewEvents() {
         btn.addEventListener('click', () => {
             const grid = el.paletteGrid;
             if (!grid) return;
-            // الاتجاه RTL: السهم الأيمن يرجع للبداية والأيسر يتقدم
             const step = Math.max(120, grid.clientWidth * 0.7);
             const dir = btn.dataset.action === 'palette-prev' ? 1 : -1;
             grid.scrollBy({ left: dir * step, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
@@ -1519,7 +1497,6 @@ function bindViewEvents() {
     });
     state.eventUnsubscribers.push(unsubDeleted);
 
-    // حماية الامتحان الجاري من الخروج العرضي بزر الرجوع
     const unregisterBack = window.router?.registerBackHandler?.(() => {
         if (!state.inProgress || state.submitted) return false;
         window.modals?.confirm({
@@ -1567,7 +1544,7 @@ function handleViewKeydown(e) {
 
     const question = state.questions[state.currentIndex];
     switch (e.key) {
-        case 'ArrowLeft': goToQuestion(state.currentIndex + 1); break;   // RTL: اليسار = التالي
+        case 'ArrowLeft': goToQuestion(state.currentIndex + 1); break;
         case 'ArrowRight': goToQuestion(state.currentIndex - 1); break;
         case 'm': case 'M': toggleMarkForReview(); break;
         default: {
@@ -1583,7 +1560,6 @@ function handleViewKeydown(e) {
 }
 
 // ==== 14. حفظ الجلسة واستئنافها ====
-// يمنع ضياع الإجابات عند تحديث الصفحة، ويعتمد على وقت الانتهاء المطلق لا على عدّاد قابل للتلاعب بالتحديث
 
 function sessionKey() {
     return `${CONFIG.SESSION_PREFIX}_${state.currentUser?.id}_${state.examId}`;
@@ -1600,7 +1576,7 @@ function persistSession() {
             endsAt: state.endsAt,
             total: state.questions.length
         }));
-    } catch (_) { /* التخزين قد يكون محظوراً */ }
+    } catch (_) { }
 }
 
 function readSession() {
@@ -1857,7 +1833,6 @@ function updateProgress() {
 }
 
 // ==== 19. قائمة الأسئلة ====
-// تُبنى مرة واحدة وتُحدَّث بالكلاسات فقط، فلا تُعاد كتابة DOM مع كل إجابة
 
 function renderPalette() {
     const grid = state.elements.paletteGrid;
@@ -1887,7 +1862,6 @@ function updatePalette() {
     }
 }
 
-// الإزاحة بالإحداثيات الفعلية فتعمل في RTL دون حسابات scrollLeft السالبة
 function centerPaletteButton(grid, btn) {
     if (grid.scrollWidth <= grid.clientWidth) return;
     const gridRect = grid.getBoundingClientRect();
@@ -1897,9 +1871,6 @@ function centerPaletteButton(grid, btn) {
 }
 
 // ==== 20. التسليم والتصحيح ====
-// الحدثان exam:complete وmedal:earned بهذين الاسمين، وتحديث exam_score للدرس مطلوب
-// ملاحظة أمنية: التصحيح هنا في المتصفح لأن getExamFullData يرسل الإجابات الصحيحة مع الأسئلة،
-// والحل الجذري يكون في الخادم (Cloud Function) ولا يمكن إنجازه من الواجهة وحدها
 
 function confirmSubmitExam() {
     if (state.submitted) return;
@@ -1944,7 +1915,6 @@ async function submitExam(autoSubmitted) {
 
     renderResultsScreen(result, autoSubmitted);
 
-    // المعلم والمشرف في وضع معاينة: لا تُحفظ نتائجهم حتى لا تلوّث إحصائيات الطلاب
     if (isStudentUser(state.currentUser)) {
         state.pendingSave = { result, saved: false };
         await persistResult();
@@ -1993,7 +1963,20 @@ async function persistResult() {
 
         if (state.examMeta?.lesson_id) {
             try {
-                await updateUserExamScore(state.currentUser.id, state.examMeta.lesson_id, result.percentage);
+                const before = await getUserById(state.currentUser.id).catch(() => null);
+                const updated = await updateUserExamScore(state.currentUser.id, state.examMeta.lesson_id, result.percentage);
+                if (before && updated?.total_score != null) {
+                    const prevLevel = computeProfileLevel(before.total_score);
+                    const newLevel = computeProfileLevel(updated.total_score);
+                    if (newLevel.index > prevLevel.index) {
+                        EventBus.emit('level:up', {
+                            userId: state.currentUser.id,
+                            level: newLevel.name,
+                            index: newLevel.index,
+                            score: newLevel.score
+                        });
+                    }
+                }
             } catch (scoreError) {
                 console.error('⚠️ [exams] فشل تحديث درجة امتحان الدرس:', scoreError.message);
             }
@@ -2246,7 +2229,6 @@ function showScreen(name) {
 
     if (name !== 'screen') closeImageZoom();
     state.container?.setAttribute('data-screen', name);
-    // وضع التركيز أثناء حل الأسئلة فقط
     document.body.classList.toggle('exam-focus-mode', name === 'screen');
     window.scrollTo?.({ top: 0, behavior: 'auto' });
 
@@ -2321,7 +2303,6 @@ function bindCardGlow(grid) {
     }, { passive: true });
 }
 
-// كلاس is-loading في HTML يجعل CSS يخفي المقدمة طالما موجود
 function getViewPageRoot(container = state.container) {
     return container?.querySelector('.exam-view-page') || null;
 }
@@ -2335,7 +2316,6 @@ function showLoading(show) {
         getViewPageRoot()?.classList.toggle('is-loading', show);
         return;
     }
-    // التحميل الهيكلي يغني عن المؤشر النصي، فنكتفي بضبط aria-busy الذي يتحكم بتعتيم الشبكة
     if (state.elements.examsGrid) {
         state.elements.examsGrid.setAttribute('aria-busy', String(show));
     }
@@ -2360,7 +2340,6 @@ function showErrorState(container, error) {
     retryBtn.addEventListener('click', () => window.location.reload());
     errDiv.appendChild(retryBtn);
 
-    // نخفي كل الأقسام ونعرض الخطأ في مكانها لأن القسم الداخلي كان مخفيًا
     if (state.pageType === CONFIG.PAGE_TYPE_VIEW) {
         container.classList.remove('is-loading');
         getViewPageRoot(container)?.classList.remove('is-loading');

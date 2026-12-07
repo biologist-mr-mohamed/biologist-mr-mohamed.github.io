@@ -1,4 +1,4 @@
-/* أنماط صفحة الملف الشخصي (كل الكلاسات بادئة pf-) - v5.0.0 */
+/* views/profile/profile.css | أنماط صفحة الملف الشخصي (كل الكلاسات بادئة pf-) | الإصدار 5.0.0 */
 
 /* ==== 1. المتغيرات المحلية والأساسيات ==== */
 
@@ -91,8 +91,6 @@
   font-size: 0.95em;
 }
 
-/* مؤشر التحميل داخل الأزرار (الشكل معرّف في components.css القسم 9).
-   تكرار الكلاس لرفع الأولوية فوق قاعدة الوضع الليلي، وهو يعمل داخل النوافذ أيضًا */
 .bio-loader.bio-loader.pf-btn-loader {
   --bio-size: 1.4em;
   --bio-ga1: currentColor;
@@ -401,41 +399,153 @@
 
 /* ==== 12. الغلاف ==== */
 .pf-cover {
+  --pf-cover-c1: var(--primary);
+  --pf-cover-c2: var(--secondary);
+  --pf-cover-c3: var(--accent);
+
   position: relative;
   height: var(--pf-cover-h);
   overflow: hidden;
+  isolation: isolate;
   background:
-    radial-gradient(120% 140% at 85% -10%, rgba(255, 255, 255, 0.28), transparent 55%),
-    linear-gradient(135deg, var(--primary), var(--secondary) 62%, var(--accent));
+    radial-gradient(70% 120% at 12% 110%, color-mix(in srgb, var(--pf-cover-c3) 55%, transparent), transparent 60%),
+    radial-gradient(60% 110% at 92% -20%, rgba(255, 255, 255, 0.3), transparent 58%),
+    linear-gradient(125deg, var(--pf-cover-c1), var(--pf-cover-c2) 58%, var(--pf-cover-c3));
+}
+
+.pf-cover::before {
+  content: '';
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 38%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+  transform: translateX(-120%) skewX(-14deg);
+  animation: pf-cover-sheen 11s ease-in-out 1.5s infinite;
 }
 
 [data-theme="dark"] .pf-cover::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.28);
+  z-index: 1;
+  background: rgba(0, 0, 0, 0.3);
 }
 
 .pf-cover__art {
   position: absolute;
   inset: 0;
+  z-index: 2;
   width: 100%;
   height: 100%;
 }
 
-.pf-cover__helix path {
-  stroke: rgba(255, 255, 255, 0.55);
-  stroke-width: 2.5;
+.pf-cover__strand {
+  stroke-linecap: round;
+}
+
+.pf-cover__strand--a {
+  stroke: #fff;
+  stroke-width: 3.4;
+  opacity: 0.92;
+}
+
+.pf-cover__strand--b {
+  stroke: color-mix(in srgb, var(--pf-cover-c3) 38%, #fff);
+  stroke-width: 3.4;
+  opacity: 0.92;
+}
+
+.pf-cover__strand--back {
+  stroke: #fff;
+  stroke-width: 1.8;
+  opacity: 0.28;
 }
 
 .pf-cover__rungs line {
-  stroke: rgba(255, 255, 255, 0.26);
-  stroke-width: 2;
+  stroke: #fff;
+  stroke-width: 1.5;
 }
 
-.pf-cover__cells circle {
-  stroke: rgba(255, 255, 255, 0.42);
-  stroke-width: 2;
+.pf-cover__beads--a circle {
+  fill: #fff;
+}
+
+.pf-cover__beads--b circle {
+  fill: color-mix(in srgb, var(--pf-cover-c3) 38%, #fff);
+}
+
+.pf-cover__helix {
+  animation: pf-cover-helix 16s linear infinite;
+}
+
+.pf-cover__bonds path {
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 1.4;
+}
+
+.pf-cover__nodes circle {
+  fill: rgba(255, 255, 255, 0.5);
+}
+
+.pf-cover__cell circle:first-child {
+  fill: url(#pfc-cell);
+  stroke: rgba(255, 255, 255, 0.4);
+  stroke-width: 1.4;
+}
+
+.pf-cover__nucleus {
+  fill: rgba(255, 255, 255, 0.34);
+}
+
+.pf-cover__cell {
+  animation: pf-cover-float 9s ease-in-out infinite alternate;
+}
+
+.pf-cover__cell--2 { animation-duration: 12s; animation-delay: -4s; }
+.pf-cover__cell--3 { animation-duration: 7s;  animation-delay: -2s; }
+
+.pf-cover__particles circle {
+  fill: #fff;
+  opacity: 0.4;
+  animation: pf-cover-twinkle 5s ease-in-out infinite alternate;
+}
+
+.pf-cover__particles circle:nth-child(3n)   { animation-delay: -1.5s; }
+.pf-cover__particles circle:nth-child(3n+1) { animation-delay: -3s; animation-duration: 7s; }
+
+.pf-cover__edge {
+  fill: var(--pf-surface);
+}
+
+@keyframes pf-cover-helix {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-150px); }
+}
+
+@keyframes pf-cover-float {
+  from { transform: translateY(-5px); }
+  to   { transform: translateY(6px); }
+}
+
+@keyframes pf-cover-twinkle {
+  from { opacity: 0.12; }
+  to   { opacity: 0.65; }
+}
+
+@keyframes pf-cover-sheen {
+  0%, 62%  { transform: translateX(-120%) skewX(-14deg); }
+  100%     { transform: translateX(380%) skewX(-14deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-cover::before,
+  .pf-cover__helix,
+  .pf-cover__cell,
+  .pf-cover__particles circle {
+    animation: none !important;
+  }
 }
 
 /* ==== 13. أزرار الغلاف ==== */

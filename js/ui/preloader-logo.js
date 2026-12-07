@@ -1,4 +1,4 @@
-/* دورة حركة لوجو شاشة التحميل - v5.0.0 */
+/* js/ui/preloader-logo.js | دورة حركة لوجو شاشة التحميل | الإصدار 5.0.0 */
 
 // ==== 1. الثوابت ====
 export const PRELOADER_TIMING = Object.freeze({

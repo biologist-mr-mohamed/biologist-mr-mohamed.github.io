@@ -1,24 +1,8 @@
-/**
- * ⚙️ views/settings/settings.js - نظام الإعدادات v5.0.0
- * ============================================================================
- * 📝 المسؤولية: إدارة إعدادات المستخدم (الملف الشخصي، الصورة الشخصية،
- *               المظهر والإشعارات، الأمان، الإعدادات المتقدمة للمعلم/المشرف)
- * ✅ التكامل:
- *   - settings.html: كل العناصر تُجلب بمعرّفات st-* وبشكل آمن (لا انهيار عند غياب عنصر)
- *   - api.js: getUserById, updateUserProfile, updateUserPreferences,
- *             updateUserPassword, deleteUserAccount
- *   - session.js: getCurrentUser, setSession, clearSession
- *   - theme.js: setTheme, setColorTheme, getCurrentTheme, getCurrentColorTheme
- *   - avatar.js: createAvatarElement, canChooseJobAvatar, getAvatarJobName
- *   - modals.js: toast, confirm, avatarPicker (المحدد الموحّد للصور)
- *   - event-bus.js: profile:updated, avatar:updated (+ الأسماء القديمة للتوافق)
- *   - router.js: initializePage(container, params) / cleanupPage()
- * ============================================================================
- */
+/* views/settings/settings.js | ⚙️ views/settings/settings.js - نظام الإعدادات | الإصدار 5.0.0 */
 
 import {
   getCurrentUser,
-  setSession,
+  updateSessionUser,
   clearSession
 } from '../../js/core/session.js';
 
@@ -40,14 +24,27 @@ import {
   getAvatarJobName
 } from '../../js/utils/avatar.js';
 
-// ====== 1. الثوابت والتكوين ======
+// ==== 1. الثوابت والتكوين ====
 const SETTINGS_CONFIG = {
   STORAGE_KEYS: {
-    NOTIFICATIONS: 'biologist_notifications',
+    NOTIF_PREFS: 'biologist_notif_prefs',
     SHOW_SENSITIVE: 'biologist_show_sensitive',
-    THEME_MODE: 'biologist_theme_mode'
+    FX_MODE: 'biologist_fx_mode'
   },
-  TABS: ['profile', 'avatar', 'appearance', 'security', 'advanced'],
+  TABS: ['account', 'preferences', 'appearance', 'security'],
+  // ==== أسماء الأقسام القديمة تعمل كروابط عميقة كما هي ====
+  TAB_ALIASES: { profile: 'account', avatar: 'account', advanced: 'preferences', notifications: 'preferences' },
+  SYNC_DELAY_MS: 700,
+  COLOR_NAMES: { blue: 'أزرق', pink: 'وردي', green: 'أخضر', purple: 'بنفسجي', orange: 'برتقالي' },
+  // ==== أنواع الإشعارات القابلة للكتم (نفس أنواع api.js و notifications.js) ====
+  NOTIF_TYPES: [
+    { key: 'exam', label: 'الامتحانات', hint: 'امتحان جديد أو نتيجة', icon: 'fa-graduation-cap' },
+    { key: 'lesson', label: 'الدروس', hint: 'دروس جديدة ومحتوى مضاف', icon: 'fa-book-open' },
+    { key: 'comment', label: 'التعليقات والردود', hint: 'ردود على تعليقاتك', icon: 'fa-comment' },
+    { key: 'like', label: 'الإعجابات', hint: 'إعجاب بتعليقك', icon: 'fa-heart' },
+    { key: 'complaint', label: 'الشكاوى', hint: 'تحديثات الشكاوى والردود عليها', icon: 'fa-flag' },
+    { key: 'system', label: 'إشعارات النظام', hint: 'تنبيهات وإعلانات المنصة', icon: 'fa-cog' }
+  ],
   LIMITS: {
     NAME_MIN: 2,
     NAME_MAX: 60,
@@ -57,27 +54,27 @@ const SETTINGS_CONFIG = {
     PASS_MAX: 10
   },
   STAGE_MAP: { preparatory: 'إعدادي', secondary: 'ثانوي' },
-  EMAIL_PATTERN: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-  PREFS_SAVE_DELAY: 600
+  EMAIL_PATTERN: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 };
 
-// ====== 2. الحالة الداخلية ======
+// ==== 2. الحالة الداخلية ====
 function createInitialState() {
   return {
     root: null,
     user: null,
     abort: null,
-    prefsTimer: null,
     themeMode: 'light',
     formDirty: false,
-    busy: { profile: false, security: false, remove: false }
+    busy: { profile: false, security: false, remove: false },
+    syncTimer: null,
+    pendingSync: null
   };
 }
 
 let $settingsState = createInitialState();
 let $navToken = 0;
 
-// ====== 3. دوال مساعدة ======
+// ==== 3. دوال مساعدة ====
 function byId(id) {
   return $settingsState.root?.querySelector(`#${id}`) ?? null;
 }
@@ -91,7 +88,7 @@ function storageGet(key) {
 }
 
 function storageSet(key, value) {
-  try { localStorage.setItem(key, value); } catch (_e) { /* التخزين غير متاح */ }
+  try { localStorage.setItem(key, value); } catch (_e) { }
 }
 
 function safeToast(message, type = 'info') {
@@ -151,14 +148,15 @@ function isStaff(user) {
   return user?.user_type === 'teacher' || user?.user_type === 'moderator';
 }
 
-// ====== 4. الجلسة والأحداث ======
+// ==== 4. الجلسة والأحداث ====
 async function persistSession(user) {
   try {
-    await setSession(user);
+    // ==== دمج في الجلسة الحالية: setSession كانت تحذف "تذكّرني" وتنتهي معها الجلسة بإغلاق المتصفح ====
+    const { id: _id, ...partial } = user;
+    await updateSessionUser(partial);
   } catch (error) {
     console.warn('⚠️ تعذّر تحديث الجلسة المحلية:', error);
   }
-  window.$currentUser = user;
 }
 
 function broadcastUserChange(kind, user) {
@@ -170,11 +168,11 @@ function broadcastUserChange(kind, user) {
 
   // ==== الاسم الجديد + الاسم القديم للتوافق مع المستمعين الحاليين ====
   names.forEach((name) => {
-    try { EventBus.emit(name, detail); } catch (_e) { /* ناقل الأحداث غير جاهز */ }
+    try { EventBus.emit(name, detail); } catch (_e) { }
   });
   try {
     document.dispatchEvent(new CustomEvent(names[1], { detail }));
-  } catch (_e) { /* تجاهل */ }
+  } catch (_e) { }
 }
 
 function hasProfileDiff(a, b) {
@@ -182,7 +180,7 @@ function hasProfileDiff(a, b) {
   return keys.some((key) => String(a?.[key] ?? '') !== String(b?.[key] ?? ''));
 }
 
-// ====== 5. أخطاء الحقول ======
+// ==== 5. أخطاء الحقول ====
 function setFieldError(inputId, message) {
   const input = byId(inputId);
   const errorEl = $settingsState.root?.querySelector(`[data-error-for="${inputId}"]`);
@@ -203,15 +201,14 @@ function focusFirstInvalid(inputIds, errors) {
   byId(firstId)?.focus();
 }
 
-// ====== 6. ملء البيانات وبوابات الأدوار ======
+// ==== 6. ملء البيانات وبوابات الأدوار ====
 function applyRoleGates(user) {
   const student = isStudent(user);
   const staff = isStaff(user);
 
   queryAll('[data-student-only]').forEach((el) => { el.hidden = !student; });
 
-  const advancedTab = byId('st-tab-advanced');
-  if (advancedTab) advancedTab.hidden = !staff;
+  queryAll('[data-staff-only]').forEach((el) => { el.hidden = !staff; });
 
   // ==== حذف الحساب للطالب فقط (المعلم والمشرف يُداران من لوحة التحكم) ====
   const dangerZone = byId('st-danger-zone');
@@ -233,18 +230,13 @@ function fillProfileForm(user) {
   }
 }
 
-function fillAdvancedForm() {
-  const sensitive = byId('st-show-sensitive');
-  if (sensitive) sensitive.checked = storageGet(SETTINGS_CONFIG.STORAGE_KEYS.SHOW_SENSITIVE) === 'true';
-}
-
-// ====== 7. الصورة الشخصية ======
+// ==== 7. الصورة الشخصية ====
 function renderAvatarTab() {
   const user = $settingsState.user;
   const slot = byId('st-avatar-slot');
   if (!user || !slot) return;
 
-  const avatar = createAvatarElement(user, 'xl', {
+  const avatar = createAvatarElement(user, 'lg', {
     showFrame: true,
     showBadge: true,
     clickable: false
@@ -261,6 +253,8 @@ function renderAvatarTab() {
 
   const changeBtn = byId('st-avatar-change');
   if (changeBtn) changeBtn.hidden = !canChoose;
+  const metaEl = byId('st-avatar-name');
+  if (metaEl) metaEl.hidden = !user.full_name;
 
   const hintEl = byId('st-avatar-hint');
   if (hintEl) {
@@ -298,7 +292,7 @@ async function openAvatarPicker() {
   }
 }
 
-// ====== 8. حفظ الملف الشخصي ======
+// ==== 8. حفظ الملف الشخصي ====
 const PROFILE_FIELD_IDS = ['st-fullname', 'st-email', 'st-age'];
 
 function collectProfileValues() {
@@ -394,17 +388,11 @@ async function handleProfileSubmit(event) {
   }
 }
 
-// ====== 9. المظهر والإشعارات ======
-function resolveSystemTheme() {
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
+// ==== 9. المظهر والإشعارات ====
+// ==== المرجع الوحيد للحالة هو theme.js (بما فيها الوضع التلقائي والمزامنة مع الحساب) ====
 function readThemeMode() {
-  const current = themeApi.getCurrentTheme?.() === 'dark' ? 'dark' : 'light';
-  const saved = storageGet(SETTINGS_CONFIG.STORAGE_KEYS.THEME_MODE);
-  // ==== الوضع التلقائي يبقى فعّالاً فقط ما دام يطابق ثيم النظام ====
-  if (saved === 'system' && current === resolveSystemTheme()) return 'system';
-  return current;
+  if (themeApi.isSystemTheme?.()) return 'system';
+  return themeApi.getCurrentTheme?.() === 'dark' ? 'dark' : 'light';
 }
 
 function readColorTheme() {
@@ -423,86 +411,237 @@ function setRadioState(group, itemSelector, isChecked) {
   });
 }
 
+function readFxMode() {
+  const value = storageGet(SETTINGS_CONFIG.STORAGE_KEYS.FX_MODE);
+  return value === 'light' || value === 'off' ? value : 'auto';
+}
+
+function applyFxMode(mode) {
+  const value = mode === 'light' || mode === 'off' ? mode : 'auto';
+  storageSet(SETTINGS_CONFIG.STORAGE_KEYS.FX_MODE, value);
+  setRadioState(byId('st-fx-group'), '[data-fx]', (btn) => btn.dataset.fx === value);
+  try { EventBus.emit('settings:fx-changed', { mode: value }); } catch (_e) { }
+}
+
 function renderThemeControls() {
-  setRadioState(byId('st-mode-group'), '[data-mode]', (btn) => btn.dataset.mode === $settingsState.themeMode);
+  const fxMode = readFxMode();
+  setRadioState(byId('st-fx-group'), '[data-fx]', (btn) => btn.dataset.fx === fxMode);
+  const mode = readThemeMode();
+  $settingsState.themeMode = mode;
+  setRadioState(byId('st-mode-group'), '[data-mode]', (btn) => btn.dataset.mode === mode);
   const color = readColorTheme();
   setRadioState(byId('st-color-group'), '[data-color]', (btn) => btn.dataset.color === color);
 }
 
+function renderColorName() {
+  const el = byId('st-color-name');
+  if (el) el.textContent = `اللون الحالي: ${SETTINGS_CONFIG.COLOR_NAMES[readColorTheme()] || ''}`;
+}
+
 function renderAppearanceForm() {
-  $settingsState.themeMode = readThemeMode();
   renderThemeControls();
-
-  const notifications = byId('st-notifications');
-  if (notifications) {
-    notifications.checked = storageGet(SETTINGS_CONFIG.STORAGE_KEYS.NOTIFICATIONS) !== 'disabled';
-  }
-}
-
-async function savePreferences(user) {
-  if (!user?.id) return;
-
-  const preferences = {};
-  const theme = themeApi.getCurrentTheme?.();
-  const color = themeApi.getCurrentColorTheme?.();
-  if (theme) preferences.preferred_theme = theme;
-  if (color) preferences.preferred_color_theme = color;
-  if (!Object.keys(preferences).length) return;
-
-  try {
-    await updateUserPreferences(user.id, preferences);
-  } catch (error) {
-    // ==== المظهر محفوظ محلياً؛ فشل المزامنة غير حرج ====
-    console.warn('⚠️ تعذّرت مزامنة تفضيلات المظهر:', error);
-  }
-}
-
-function schedulePreferencesSave() {
-  const state = $settingsState;
-  clearTimeout(state.prefsTimer);
-  const user = state.user;
-  state.prefsTimer = setTimeout(() => {
-    state.prefsTimer = null;
-    savePreferences(user);
-  }, SETTINGS_CONFIG.PREFS_SAVE_DELAY);
-}
-
-function flushPendingPreferences() {
-  const state = $settingsState;
-  if (!state.prefsTimer) return;
-  clearTimeout(state.prefsTimer);
-  state.prefsTimer = null;
-  savePreferences(state.user);
+  renderColorName();
 }
 
 function applyThemeMode(mode) {
-  const resolved = mode === 'system' ? resolveSystemTheme() : mode;
-  themeApi.setTheme?.(resolved, true);
-  storageSet(SETTINGS_CONFIG.STORAGE_KEYS.THEME_MODE, mode);
-  $settingsState.themeMode = mode;
+  if (mode === 'system') themeApi.enableSystemTheme?.(true);
+  else themeApi.setTheme?.(mode, true);
   renderThemeControls();
-  schedulePreferencesSave();
 }
 
 function applyColorTheme(color) {
   themeApi.setColorTheme?.(color, true);
   renderThemeControls();
-  schedulePreferencesSave();
+  renderColorName();
 }
 
-function handleNotificationsChange(event) {
+// ==== 9-ب. الإشعارات والخصوصية (مرتبطة بنظام الإشعارات الفعلي) ====
+// ==== المرجع الوحيد لتفضيلات الإشعارات هو notificationsAPI، والحساب نسخة احتياطية تتبع المستخدم بين الأجهزة ====
+let $notifApi = null;
+
+async function resolveNotifApi() {
+  if ($notifApi) return $notifApi;
+  if (window.notificationsAPI?.getPreferences) {
+    $notifApi = window.notificationsAPI;
+    return $notifApi;
+  }
+  try {
+    const mod = await import('../notifications/notifications.js');
+    $notifApi = mod.notificationsAPI || null;
+  } catch (error) {
+    console.warn('⚠️ تعذّر تحميل نظام الإشعارات:', error);
+  }
+  return $notifApi;
+}
+
+function readStoredNotifPrefs() {
+  const base = { enabled: true, sound: false, mutedTypes: [] };
+  try {
+    const raw = JSON.parse(storageGet(SETTINGS_CONFIG.STORAGE_KEYS.NOTIF_PREFS) || 'null');
+    if (raw && typeof raw === 'object') {
+      return {
+        enabled: raw.enabled !== false,
+        sound: raw.sound === true,
+        mutedTypes: Array.isArray(raw.mutedTypes) ? raw.mutedTypes : []
+      };
+    }
+  } catch (_e) { }
+  return base;
+}
+
+function currentNotifPrefs() {
+  return $notifApi?.getPreferences?.() || readStoredNotifPrefs();
+}
+
+function buildNotifTypeRows() {
+  const list = byId('st-notif-types');
+  if (!list) return;
+
+  const rows = SETTINGS_CONFIG.NOTIF_TYPES.map((type) => {
+    const id = `st-notif-type-${type.key}`;
+
+    const label = document.createElement('label');
+    label.className = 'st-switch-row';
+    label.htmlFor = id;
+
+    const icon = document.createElement('i');
+    icon.className = `fas ${type.icon} st-switch-icon`;
+    icon.setAttribute('aria-hidden', 'true');
+
+    const text = document.createElement('span');
+    text.className = 'st-switch-text';
+    const title = document.createElement('span');
+    title.className = 'st-switch-title';
+    title.textContent = type.label;
+    const hint = document.createElement('small');
+    hint.className = 'st-hint';
+    hint.textContent = type.hint;
+    text.append(title, hint);
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.id = id;
+    input.className = 'st-switch-input';
+    input.setAttribute('role', 'switch');
+    input.dataset.notifType = type.key;
+
+    const ui = document.createElement('span');
+    ui.className = 'st-switch-ui';
+    ui.setAttribute('aria-hidden', 'true');
+
+    label.append(icon, text, input, ui);
+    return label;
+  });
+
+  list.replaceChildren(...rows);
+}
+
+function renderNotifControls() {
+  const prefs = currentNotifPrefs();
+  const enabled = byId('st-notif-enabled');
+  const sound = byId('st-notif-sound');
+  if (enabled) enabled.checked = prefs.enabled;
+  if (sound) sound.checked = prefs.sound;
+
+  queryAll('[data-notif-type]').forEach((input) => {
+    input.checked = !prefs.mutedTypes.includes(input.dataset.notifType);
+  });
+
+  // ==== عند إيقاف التنبيهات تتعطل الخيارات التابعة لها ====
+  const dependent = !prefs.enabled;
+  if (sound) sound.disabled = dependent;
+  queryAll('[data-notif-type]').forEach((input) => { input.disabled = dependent; });
+  byId('st-notif-types-group')?.classList.toggle('is-disabled', dependent);
+  sound?.closest('.st-switch-row')?.classList.toggle('is-disabled', dependent);
+}
+
+function fillPreferencesForm() {
+  buildNotifTypeRows();
+  renderNotifControls();
+
+  const sensitive = byId('st-show-sensitive');
+  if (sensitive) sensitive.checked = storageGet(SETTINGS_CONFIG.STORAGE_KEYS.SHOW_SENSITIVE) === 'true';
+
+  // ==== النظام يصبح جاهزًا بعد التحميل الكسول ثم نعيد قراءة القيم الحقيقية ====
+  resolveNotifApi().then((api) => {
+    if (api && $settingsState.root) renderNotifControls();
+  });
+}
+
+function scheduleAccountSync(patch) {
+  const state = $settingsState;
+  const user = state.user;
+  if (!user?.id) return;
+
+  state.pendingSync = { ...(state.pendingSync || {}), ...patch };
+  clearTimeout(state.syncTimer);
+  state.syncTimer = setTimeout(() => flushAccountSync(state), SETTINGS_CONFIG.SYNC_DELAY_MS);
+}
+
+async function flushAccountSync(state = $settingsState) {
+  clearTimeout(state.syncTimer);
+  const payload = state.pendingSync;
+  const userId = state.user?.id;
+  if (!payload || !userId) return;
+  state.pendingSync = null;
+
+  try {
+    await updateUserPreferences(userId, payload);
+    const merged = { ...(getCurrentUser() || state.user), ...payload };
+    await persistSession(merged);
+  } catch (error) {
+    console.warn('⚠️ تعذّرت مزامنة التفضيلات مع الحساب (محفوظة على الجهاز):', error);
+  }
+}
+
+async function updateNotifPrefs(patch) {
+  const api = await resolveNotifApi();
+  let saved;
+
+  if (api?.setPreferences) {
+    saved = api.setPreferences(patch);
+  } else {
+    // ==== احتياط: لا يتوفر نظام الإشعارات (يُطبَّق عند تحميله لاحقًا) ====
+    saved = { ...readStoredNotifPrefs(), ...patch };
+    storageSet(SETTINGS_CONFIG.STORAGE_KEYS.NOTIF_PREFS, JSON.stringify(saved));
+    try { EventBus.emit('notifications:preferencesChanged', saved); } catch (_e) { }
+  }
+
+  renderNotifControls();
+  scheduleAccountSync({ notification_prefs: saved });
+  return saved;
+}
+
+function handleNotifEnabledChange(event) {
   const enabled = Boolean(event.target.checked);
-  storageSet(SETTINGS_CONFIG.STORAGE_KEYS.NOTIFICATIONS, enabled ? 'enabled' : 'disabled');
-  safeToast(enabled ? 'تم تفعيل إشعارات المنصة' : 'تم إيقاف إشعارات المنصة', 'success');
+  updateNotifPrefs({ enabled });
+  safeToast(enabled ? 'تم تفعيل تنبيهات الإشعارات' : 'تم إيقاف تنبيهات الإشعارات', 'success');
+}
+
+function handleNotifSoundChange(event) {
+  const sound = Boolean(event.target.checked);
+  updateNotifPrefs({ sound });
+  if (sound) safeToast('تم تفعيل صوت الإشعارات', 'success');
+}
+
+function handleNotifTypeChange(event) {
+  const input = event.target.closest('[data-notif-type]');
+  if (!input) return;
+
+  const muted = new Set(currentNotifPrefs().mutedTypes);
+  if (input.checked) muted.delete(input.dataset.notifType);
+  else muted.add(input.dataset.notifType);
+  updateNotifPrefs({ mutedTypes: Array.from(muted) });
 }
 
 function handleSensitiveChange(event) {
   const enabled = Boolean(event.target.checked);
   storageSet(SETTINGS_CONFIG.STORAGE_KEYS.SHOW_SENSITIVE, enabled ? 'true' : 'false');
-  safeToast(enabled ? 'سيتم عرض البيانات الكاملة' : 'سيتم إخفاء جزء من البيانات الحساسة', 'success');
+  scheduleAccountSync({ show_sensitive_data: enabled });
+  safeToast(enabled ? 'سيتم عرض البيانات كاملة' : 'سيتم إخفاء جزء من البيانات الحساسة', 'success');
 }
 
-// ====== 10. الأمان وكلمة المرور ======
+// ==== 10. الأمان وكلمة المرور ====
 const SECURITY_FIELD_IDS = ['st-current-password', 'st-new-password', 'st-confirm-password'];
 
 function validatePasswords(current, next, confirm) {
@@ -631,9 +770,14 @@ async function handleDeleteAccount() {
   }
 }
 
-// ====== 11. التبويبات ======
+// ==== 11. التبويبات ====
 function visibleTabs() {
   return queryAll('.st-tab').filter((tab) => !tab.hidden);
+}
+
+function resolveTabName(name) {
+  const mapped = SETTINGS_CONFIG.TAB_ALIASES[name] || name;
+  return SETTINGS_CONFIG.TABS.includes(mapped) ? mapped : 'account';
 }
 
 function activateTab(tabName, { focus = false } = {}) {
@@ -676,7 +820,7 @@ function handleTabsKeydown(event) {
   activateTab(tabs[nextIndex].dataset.tab, { focus: true });
 }
 
-// ====== 12. مجموعات الاختيار (Radio) ======
+// ==== 12. مجموعات الاختيار (Radio) ====
 function bindRadioGroup(group, itemSelector, onSelect, signal) {
   if (!group) return;
 
@@ -705,7 +849,7 @@ function bindRadioGroup(group, itemSelector, onSelect, signal) {
   }, { signal });
 }
 
-// ====== 13. ربط الأحداث ======
+// ==== 13. ربط الأحداث ====
 function bindEvents(signal) {
   const root = $settingsState.root;
 
@@ -730,14 +874,18 @@ function bindEvents(signal) {
 
   // ==== المظهر ====
   bindRadioGroup(byId('st-mode-group'), '[data-mode]', (btn) => applyThemeMode(btn.dataset.mode), signal);
+  bindRadioGroup(byId('st-fx-group'), '[data-fx]', (btn) => applyFxMode(btn.dataset.fx), signal);
   bindRadioGroup(byId('st-color-group'), '[data-color]', (btn) => applyColorTheme(btn.dataset.color), signal);
-  byId('st-notifications')?.addEventListener('change', handleNotificationsChange, { signal });
+  byId('st-notif-enabled')?.addEventListener('change', handleNotifEnabledChange, { signal });
+  byId('st-notif-sound')?.addEventListener('change', handleNotifSoundChange, { signal });
+  byId('st-notif-types')?.addEventListener('change', handleNotifTypeChange, { signal });
+  const offPrefs = EventBus.on?.('notifications:preferencesChanged', renderNotifControls);
+  if (typeof offPrefs === 'function') signal.addEventListener('abort', offPrefs, { once: true });
 
-  // ==== الوضع التلقائي يتبع تغيّر إعداد الجهاز أثناء فتح الصفحة ====
-  const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-  media?.addEventListener?.('change', () => {
-    if ($settingsState.themeMode === 'system') themeApi.setTheme?.(resolveSystemTheme(), true);
-  }, { signal });
+  // ==== إبقاء أزرار المظهر متزامنة مع أي تغيير من خارج الصفحة (الشريط العلوي، القائمة، تبويب آخر) ====
+  ['themeChanged', 'colorThemeChanged', 'themeModeChanged'].forEach((name) => {
+    document.addEventListener(name, renderThemeControls, { signal });
+  });
 
   // ==== الأمان ====
   const securityForm = byId('st-security-form');
@@ -755,7 +903,7 @@ function bindEvents(signal) {
   byId('st-show-sensitive')?.addEventListener('change', handleSensitiveChange, { signal });
 }
 
-// ====== 14. تحديث البيانات من قاعدة البيانات ======
+// ==== 14. تحديث البيانات من قاعدة البيانات ====
 async function refreshUserFromServer(token) {
   const current = $settingsState.user;
   if (!current?.id) return;
@@ -771,6 +919,7 @@ async function refreshUserFromServer(token) {
     if (changed) await persistSession(merged);
     if (token !== $navToken) return;
 
+    hydrateAccountPreferences(fresh);
     applyRoleGates(merged);
     // ==== لا نكتب فوق ما يكتبه المستخدم الآن ====
     if (!$settingsState.formDirty) fillProfileForm(merged);
@@ -780,7 +929,21 @@ async function refreshUserFromServer(token) {
   }
 }
 
-// ====== 15. حالة "يلزم تسجيل الدخول" ======
+// ==== جهاز جديد بلا تفضيلات محلية: نأخذها من الحساب مرة واحدة ====
+function hydrateAccountPreferences(fresh) {
+  const keys = SETTINGS_CONFIG.STORAGE_KEYS;
+
+  if (fresh?.notification_prefs && storageGet(keys.NOTIF_PREFS) === null) {
+    updateNotifPrefs(fresh.notification_prefs);
+  }
+  if (typeof fresh?.show_sensitive_data === 'boolean' && storageGet(keys.SHOW_SENSITIVE) === null) {
+    storageSet(keys.SHOW_SENSITIVE, String(fresh.show_sensitive_data));
+    const sensitive = byId('st-show-sensitive');
+    if (sensitive) sensitive.checked = fresh.show_sensitive_data;
+  }
+}
+
+// ==== 15. حالة "يلزم تسجيل الدخول" ====
 function renderLoginRequired(root) {
   const box = document.createElement('div');
   box.className = 'st-login-required';
@@ -802,7 +965,7 @@ function renderLoginRequired(root) {
   root.replaceChildren(box);
 }
 
-// ====== 16. التهيئة والتنظيف ======
+// ==== 16. التهيئة والتنظيف ====
 export function initializePage(container, params = {}) {
   // ==== إنهاء أي تهيئة سابقة قبل البدء ====
   cleanupPage();
@@ -829,13 +992,12 @@ export function initializePage(container, params = {}) {
 
   applyRoleGates(state.user);
   fillProfileForm(state.user);
-  fillAdvancedForm();
   renderAvatarTab();
+  fillPreferencesForm();
   renderAppearanceForm();
   bindEvents(state.abort.signal);
 
-  const requestedTab = params?.query?.tab;
-  activateTab(SETTINGS_CONFIG.TABS.includes(requestedTab) ? requestedTab : 'profile');
+  activateTab(resolveTabName(params?.query?.tab));
 
   // ==== التحديث من الخادم لا يعطّل ظهور الصفحة ====
   refreshUserFromServer(token);
@@ -843,7 +1005,8 @@ export function initializePage(container, params = {}) {
 
 export function cleanupPage() {
   $navToken++;
-  flushPendingPreferences();
+  // ==== لا نفقد أي تفضيل معلّق عند مغادرة الصفحة ====
+  if ($settingsState.pendingSync) flushAccountSync($settingsState);
   $settingsState.abort?.abort();
   $settingsState = createInitialState();
 }

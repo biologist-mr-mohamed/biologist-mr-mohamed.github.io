@@ -1,4 +1,4 @@
-/* مدير صفحتي قائمة الدروس وعرض الدرس - v5.0.0 */
+/* views/lessons/lessons.js | مدير صفحتي قائمة الدروس وعرض الدرس | الإصدار 5.0.0 */
 
 import { getCurrentUser, isTeacher, isModerator, updateSessionUser } from '../../js/core/session.js';
 import {
@@ -15,7 +15,6 @@ import {
 import { EventBus } from '../../js/core/event-bus.js';
 
 // ==== 1. الثوابت والتكوين ====
-// يجب أن تطابق STAGES/GRADES/SEMESTERS في lesson-manager.js (لم تُستورد حتى لا نفرض تحميله على كل مستخدم)
 const HIERARCHY = {
     stages: [
         { value: 'إعدادي', label: 'الإعدادي' },
@@ -35,9 +34,7 @@ const HIERARCHY = {
 const CONFIG = {
     LESSONS_PER_PAGE: 50,
     SKELETON_COUNT: 12,
-    // عدد الصفحات المتتالية المجلوبة تلقائيًا ليعمل الفلتر والترتيب على مجموعة كاملة
     MAX_AUTO_PAGES: 6,
-    // أقل نسبة مشاهدة لتفعيل "إنهاء الدرس" للطالب (0 لإلغاء الشرط)
     COMPLETE_MIN_PERCENT: 80,
     SEARCH_DEBOUNCE_MS: 300,
     SCROLL_THRESHOLD: 250,
@@ -64,7 +61,6 @@ const INITIAL_STATE = () => ({
     activeCategory: 'all',
     searchTerm: '',
     activeUnitId: null,
-    // سياق تصفح المعلم فقط، لا علاقة له بما يظهر فعليًا للطلاب
     activeStage: null,
     activeGrade: null,
     workingSemester: null,
@@ -129,7 +125,6 @@ function getTotalElapsedSec() {
     return Math.floor(state.totalTimeSpent + state.sessionActiveSec);
 }
 
-// يقبل روابط http/https فقط (منع javascript: وغيرها)
 function toSafeHttpUrl(url) {
     if (!url) return '';
     try {
@@ -373,7 +368,6 @@ function setupUIForList() {
         }
     }
 
-    // الطالب يرى فصله الحالي فقط، فلا معنى لتصنيفَي الترم الأول/الثاني
     if (isStudentUser(user)) {
         state.elements.categoryBtns?.forEach(btn => {
             if (btn.dataset.category === 'first' || btn.dataset.category === 'second') {
@@ -443,7 +437,6 @@ async function loadInitialListData() {
 
 async function loadListData(resetPagination = false) {
     if (state.isLoading) {
-        // طلب إعادة تحميل أثناء تحميل جارٍ يُؤجَّل بدل أن يُتجاهل
         if (resetPagination) state.pendingReload = true;
         return;
     }
@@ -460,7 +453,6 @@ async function loadListData(resetPagination = false) {
     }
 
     try {
-        // فشل جلب الوحدات لا يمنع عرض الدروس
         if (resetPagination) {
             const units = await fetchUnits().catch(error => {
                 console.error('❌ [lessons] فشل جلب الوحدات:', error);
@@ -483,7 +475,6 @@ async function loadListData(resetPagination = false) {
 
             self.lessons = [...self.lessons, ...newLessons];
 
-            // نتائج البحث لا تدعم الترقيم، وأي صفحة ناقصة تعني نهاية البيانات
             if (self.searchTerm || newLessons.length < CONFIG.LESSONS_PER_PAGE) {
                 self.hasMore = false;
             } else {
@@ -494,7 +485,6 @@ async function loadListData(resetPagination = false) {
             pages++;
         } while (self.hasMore && pages < CONFIG.MAX_AUTO_PAGES);
 
-        // ننهي حالة التحميل قبل الرسم لتظهر حالة "لا توجد دروس" عند الحاجة
         self.isLoading = false;
         applyFiltersAndRender({ keepAnimated: !resetPagination });
         renderUnitsCarousel();
@@ -540,7 +530,6 @@ async function fetchLessons(startAfter = null, filters = {}) {
         options.lastId = startAfter.id;
     }
 
-    // الطالب يرى دروس مرحلته فقط والفصل "حي" بقرار المعلم، والمعلم/المشرف يرى كل الدروس
     if (isStudentUser(user)) {
         if (!user.stage || !user.grade) return [];
         options.stage = user.stage;
@@ -904,7 +893,6 @@ function createLessonCard(lesson, isAdmin, isKnown = false) {
             <div class="lesson-card-body">
                 <div class="lesson-card-header">
                     <h3 class="lesson-title">${escapeHtml(lesson.title)}</h3>
-                    ${lesson.description ? `<p class="lesson-description">${escapeHtml(lesson.description)}</p>` : ''}
                 </div>
                 ${metaHtml}
                 ${progressHtml}
@@ -945,7 +933,6 @@ function renderSkeletonCards(count = CONFIG.SKELETON_COUNT) {
     return Array.from({ length: safeCount }, () => singleCard).join('');
 }
 
-// للتحميل الأولي فقط، لا أثناء "تحميل المزيد"
 function showSkeletonGrid(count) {
     const grid = state.elements.lessonsGrid;
     if (!grid) return;
@@ -1059,7 +1046,6 @@ function updateLoadMoreButton() {
     const btn = state.elements.loadMoreBtn;
     if (!container || !btn) return;
 
-    // يظهر طالما بقيت صفحات، حتى لو الفلاتر المحلية لا تُظهر درسًا
     if (state.hasMore) {
         container.style.display = 'flex';
         btn.disabled = state.isLoadingMore;
@@ -1168,7 +1154,6 @@ function handleSearchInput(e) {
     if (state.searchDebounceTimer) clearTimeout(state.searchDebounceTimer);
     state.searchDebounceTimer = setTimeout(() => {
         state.searchTerm = query.trim();
-        // إعادة التحميل عبر searchLessons لتغطية كل الدروس لا المُحمَّل محليًا فقط
         loadListData(true);
     }, CONFIG.SEARCH_DEBOUNCE_MS);
 }
@@ -1329,7 +1314,6 @@ async function toggleGradeContext(stage, grade) {
 
     if (isSame) return;
 
-    // الفصل الحي يُعرض كتنبيه فقط بدون تأثير على أي فلترة
     const cacheKey = `${stage}_${grade}`;
     if (state.liveSemesterCache[cacheKey] === undefined) {
         try {
@@ -1394,7 +1378,6 @@ async function loadLessonData(lessonId) {
             state.examData = null;
         }
 
-        // المعلم والمشرف لا يُسجَّل لهم تقدم
         if (isStudentUser(state.currentUser)) {
             try {
                 const progressMap = await getProgressMap();
@@ -1415,7 +1398,6 @@ async function loadLessonData(lessonId) {
         if (state !== self) return;
         renderLessonView();
 
-        // يستمع إليه directing.js لعرض رسالة توجيهية
         EventBus.emit('lesson:loaded', state.lessonData);
 
         if (state.currentUser?.id) {
@@ -1537,7 +1519,6 @@ function renderVideoSection(lesson) {
         return;
     }
 
-    // لا نعيد بناء المشغّل إذا لم يتغير الفيديو حتى لا يتوقف التشغيل
     if (container.dataset.videoId === videoId) return;
     container.dataset.videoId = videoId;
     container.innerHTML = `
@@ -1593,7 +1574,6 @@ function renderExamCard() {
     const manageLabel = state.elements.manageExamBtn?.querySelector('.manage-exam-label');
     if (manageLabel) manageLabel.textContent = state.examData ? 'إدارة الامتحان' : 'إضافة امتحان';
 
-    // البطاقة تظهر فقط عند وجود امتحان متاح وبعد إكمال الدرس (أو للمعلم)
     if (card && state.elements.resultsSection?.style.display === 'block') {
         card.style.display = isExamAvailable() ? 'block' : 'none';
     }
@@ -1712,7 +1692,6 @@ function bindViewEvents() {
     const unsubUpdated = EventBus.on('lesson:updated', ({ lessonId } = {}) => {
         if (String(lessonId) === String(state.lessonId)) refreshLessonView();
     });
-    // أي تغيير في امتحان هذا الدرس ينعكس فوراً على بطاقة الامتحان وأزراره
     const onExamChange = ({ lessonId } = {}) => {
         if (lessonId !== undefined && String(lessonId) !== String(state.lessonId)) return;
         refreshExamData();
@@ -1737,7 +1716,6 @@ async function refreshExamData() {
     renderExamCard();
 }
 
-// إضافة امتحان للدرس أو تعديل الموجود (للمعلم والمشرف فقط)
 async function manageLessonExam() {
     if (!isStaffUser(state.currentUser) || !state.lessonData) return;
     try {
@@ -1798,7 +1776,6 @@ function saveProgressIfDue() {
     if (reachedEnd || (stepReached && !throttled)) saveProgressNow();
 }
 
-// لا نحتسب الوقت والتبويب مخفي
 function tickWatch() {
     const now = Date.now();
     const deltaSec = Math.min((now - state.lastTickAt) / 1000, 5);
@@ -1843,7 +1820,6 @@ function startLesson() {
         state.elements.introSection.style.display = 'none';
     if (state.elements.screenSection)
         state.elements.screenSection.style.display = 'block';
-    // وضع التركيز: إخفاء كل ما عدا الدرس والنافبار العلوي أثناء المشاهدة
     document.body.classList.add('lesson-focus-mode');
     scrollToSection(state.elements.screenSection);
 
@@ -1974,7 +1950,6 @@ async function loadRecommendations() {
         };
 
         const candidates = await getAllLessons(options);
-        // نفس الوحدة أولاً لأن الـ API لا يفلتر بالوحدة
         const sameUnit = (l) => String(l.unit_id) === String(state.lessonData.unit_id) ? 0 : 1;
         state.recommendedLessons = candidates
             .filter(l => String(l.id) !== String(state.lessonId) && !completedIds.includes(String(l.id)))
@@ -1983,7 +1958,6 @@ async function loadRecommendations() {
 
         renderRecommendations();
     } catch (error) {
-        // التوصيات اختيارية: عند الفشل نخفي القسم بدل عرض عنوان فارغ
         console.warn('⚠️ [lessons] تعذر تحميل التوصيات:', error?.message || error);
         state.elements.recommendationsContainer?.closest('.recommendations-section')?.style.setProperty('display', 'none');
     }
@@ -2219,7 +2193,6 @@ function launchConfetti() {
     }
 }
 
-// كلاس is-loading في HTML يجعل CSS يخفي المقدمة والتوصيات طالما موجود
 function getViewPageRoot(container = state.container) {
     return container?.querySelector('.lesson-view-page') || null;
 }
@@ -2233,7 +2206,6 @@ function showLoading(show) {
         getViewPageRoot()?.classList.toggle('is-loading', show);
         return;
     }
-    // التحميل الهيكلي يغني عن المؤشر النصي، فنكتفي بضبط aria-busy الذي يتحكم بتعتيم الشبكة
     if (state.elements.lessonsGrid) {
         state.elements.lessonsGrid.setAttribute('aria-busy', String(show));
     }
@@ -2258,7 +2230,6 @@ function showErrorState(container, error) {
     retryBtn.addEventListener('click', () => window.location.reload());
     errDiv.appendChild(retryBtn);
 
-    // نخفي كل الأقسام ونعرض الخطأ في مكانها لأن القسم الداخلي كان مخفيًا
     if (state.pageType === CONFIG.PAGE_TYPE_VIEW) {
         container.classList.remove('is-loading');
         getViewPageRoot(container)?.classList.remove('is-loading');

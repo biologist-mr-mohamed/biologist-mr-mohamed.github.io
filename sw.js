@@ -1,7 +1,7 @@
-/* Service Worker للتخزين المؤقت وإشعارات Push - v5.0.0 */
+/* sw.js | Service Worker للتخزين المؤقت وإشعارات Push | الإصدار 5.0.0 */
 
 // ==== 1. الإصدار والثوابت ====
-const CACHE_VERSION = 'v5.0.1';
+const CACHE_VERSION = 'v5.0.0-build5';
 const STATIC_CACHE = `biologist-static-${CACHE_VERSION}`;
 const DYNAMIC_CACHE = `biologist-dynamic-${CACHE_VERSION}`;
 const IMAGES_CACHE = `biologist-images-${CACHE_VERSION}`;
@@ -30,8 +30,8 @@ const STATIC_ASSETS = [
   '/css/layout.css',
   '/css/components.css',
   '/css/animations.css',
-  '/css/notifications.css',
   '/css/layout/preloader.css',
+  '/css/layout/bio-life.css',
   '/css/layout/drawer.css',
   '/css/layout/navbar.css',
   '/css/layout/directing.css',
@@ -53,12 +53,12 @@ const STATIC_ASSETS = [
   '/js/utils/avatar.js',
   '/js/ui/drawer.js',
   '/js/ui/modals.js',
-  '/js/ui/notifications.js',
   '/js/ui/navbar.js',
   '/js/ui/search.js',
   '/js/ui/directing.js',
   '/js/ui/offline.js',
   '/js/ui/preloader-logo.js',
+  '/js/ui/bio-life.js',
   '/js/ui/logo-animation.js',
   '/js/ui/announcements.js',
   '/views/lessons/lesson-manager.js',
@@ -70,6 +70,7 @@ const STATIC_ASSETS = [
   '/views/auth/register.html',
   '/views/auth/auth.css',
   '/views/auth/auth.js',
+  '/views/auth/whatsapp-verify.js',
   '/views/error/404.html',
   '/views/error/404.css',
   '/views/error/404.js',
@@ -97,6 +98,9 @@ const STATIC_ASSETS = [
   '/views/saved/saved.html',
   '/views/saved/saved.css',
   '/views/saved/saved.js',
+  '/views/notifications/notifications.html',
+  '/views/notifications/notifications.css',
+  '/views/notifications/notifications.js',
   '/assets/images/biologist.png',
   '/assets/images/biologist1.png',
   '/assets/images/biologist1-192.png',
@@ -111,24 +115,26 @@ const STATIC_ASSETS = [
   '/assets/images/biologist4.png',
   '/assets/images/M.png',
   '/assets/images/G.png',
-  '/assets/avatars/directing/avatars_directing.png',
-  '/assets/avatars/badges/medals.png',
-  '/assets/avatars/jobs/avatars_male.png',
-  '/assets/avatars/jobs/avatars_female.png',
   '/assets/icons/bacteria-6colors.svg',
   '/assets/icons/cell-6colors.svg',
   '/assets/icons/dna-helix-9colors.svg',
   '/assets/icons/molecule-4colors.svg',
+  '/assets/icons/bio-sprite.svg',
   '/assets/icons/logo_icons/teal_mask.png',
   '/assets/icons/logo_icons/dark_mask.png',
   '/assets/icons/logo_icons/word_teal_mask.png',
   '/assets/icons/logo_icons/word_dark_mask.png'
 ];
 
-// مجموعة البحث السريع عن الملفات المخزّنة مسبقًا
-const STATIC_SET = new Set([...CRITICAL_ASSETS, ...STATIC_ASSETS]);
+const LAZY_ASSETS = [
+  '/assets/avatars/directing/avatars_directing.png',
+  '/assets/avatars/badges/medals.png',
+  '/assets/avatars/jobs/avatars_male.png',
+  '/assets/avatars/jobs/avatars_female.png'
+];
 
-// أنواع الطلبات التي تمثل كود التطبيق ولا يجوز طردها من المخبأ
+const STATIC_SET = new Set([...CRITICAL_ASSETS, ...STATIC_ASSETS, ...LAZY_ASSETS]);
+
 const CODE_DESTINATIONS = ['script', 'style', 'font', 'manifest', 'worker'];
 
 // ==== 4. المصادر الخارجية المسموح تخزينها ====
@@ -149,17 +155,12 @@ function hasFileExtension(pathname) {
   return /\.[a-z0-9]+$/i.test(pathname);
 }
 
-function isApiRequest(url) {
-  return url.pathname.includes('/api/');
-}
-
 function isCacheable(response) {
   return Boolean(response) &&
          response.status === 200 &&
          (response.type === 'basic' || response.type === 'cors');
 }
 
-// الملف المخزّن مسبقًا يبقى دائمًا في مخبأ واحد فقط
 function cacheNameFor(url, fallbackName) {
   return STATIC_SET.has(url.pathname) && !url.search ? STATIC_CACHE : fallbackName;
 }
@@ -173,7 +174,6 @@ function resolveSafeUrl(rawUrl) {
   }
 }
 
-// إزالة علامة إعادة التوجيه حتى يُقبل الرد في التنقل
 async function cleanResponse(response) {
   if (!response || !response.redirected) return response;
   const body = await response.blob();
@@ -235,12 +235,6 @@ async function offlineFallback(request) {
     const offlinePage = await caches.match(OFFLINE_URL);
     if (offlinePage) return cleanResponse(offlinePage);
   }
-  if (isApiRequest(new URL(request.url))) {
-    return new Response(JSON.stringify({ error: 'غير متصل بالإنترنت' }), {
-      status: 503,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' }
-    });
-  }
   return new Response('غير متصل بالإنترنت', {
     status: 503,
     statusText: 'Service Unavailable',
@@ -286,6 +280,9 @@ self.addEventListener('activate', (event) => {
           .filter((cacheName) => !ALL_CACHES.includes(cacheName))
           .map((cacheName) => caches.delete(cacheName))
       );
+      if (self.registration.navigationPreload) {
+        await self.registration.navigationPreload.enable().catch(() => undefined);
+      }
       await Promise.all([
         cleanExpiredCache(DYNAMIC_CACHE),
         cleanExpiredCache(IMAGES_CACHE),
@@ -338,7 +335,7 @@ function handleNavigation(event) {
   const url = new URL(request.url);
   const isShellRoute = !hasFileExtension(url.pathname);
 
-  const networkPromise = fetch(request).then((response) => {
+  const networkPromise = (async () => (await event.preloadResponse) || fetch(request))().then((response) => {
     if (url.pathname === '/' && isCacheable(response)) {
       event.waitUntil(putInCache(STATIC_CACHE, SHELL_URL, response.clone()));
     }
@@ -363,7 +360,6 @@ async function staleWhileRevalidate(event, cacheName, maxEntries, allowOpaque = 
   const cachedResponse = await caches.match(request);
 
   const networkPromise = fetch(request).then((response) => {
-    // الردود المعتمة تُخزَّن فقط إن لم توجد نسخة سابقة
     const storable = isCacheable(response) ||
       (allowOpaque && !cachedResponse && response.type === 'opaque');
     if (storable) {
@@ -407,10 +403,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirst(event, cacheNameFor(url, DYNAMIC_CACHE), DYNAMIC_MAX_ENTRIES));
   } else if (url.pathname.startsWith('/js/') && request.destination === 'script') {
     event.respondWith(networkFirst(event, cacheNameFor(url, STATIC_CACHE), Infinity));
+  } else if (url.pathname.startsWith('/css/') && request.destination === 'style') {
+    event.respondWith(networkFirst(event, cacheNameFor(url, STATIC_CACHE), Infinity));
   } else if (request.destination === 'image') {
     event.respondWith(staleWhileRevalidate(event, IMAGES_CACHE, IMAGES_MAX_ENTRIES));
-  } else if (isApiRequest(url)) {
-    event.respondWith(networkFirst(event, DYNAMIC_CACHE, DYNAMIC_MAX_ENTRIES));
   } else if (CODE_DESTINATIONS.includes(request.destination) || STATIC_SET.has(url.pathname)) {
     event.respondWith(staleWhileRevalidate(event, STATIC_CACHE, Infinity));
   } else {
@@ -448,7 +444,8 @@ self.addEventListener('push', (event) => {
     lang: 'ar',
     data: {
       url: resolveSafeUrl(data.url),
-      notificationId
+      notificationId,
+      docId: data.docId ? String(data.docId) : null
     },
     actions: [
       { action: 'open', title: 'فتح' },
@@ -456,7 +453,6 @@ self.addEventListener('push', (event) => {
     ]
   };
 
-  // عرض الإشعار دائمًا حتى لا يظهر إشعار المتصفح الافتراضي
   event.waitUntil(
     self.registration.showNotification(title, options).catch((error) => {
       console.warn('[SW] تعذر عرض الإشعار:', error);
@@ -469,7 +465,8 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   if (event.action === 'dismiss') return;
 
-  const targetUrl = resolveSafeUrl(event.notification.data && event.notification.data.url);
+  const notificationData = event.notification.data || {};
+  const targetUrl = resolveSafeUrl(notificationData.url);
 
   event.waitUntil(
     (async () => {
@@ -479,9 +476,11 @@ self.addEventListener('notificationclick', (event) => {
       if (target) {
         try {
           const focused = (await target.focus()) || target;
-          if (focused.url !== targetUrl && 'navigate' in focused) {
-            await focused.navigate(targetUrl);
-          }
+          focused.postMessage({
+            type: 'NOTIFICATION_OPEN',
+            docId: notificationData.docId || null,
+            url: targetUrl
+          });
           return;
         } catch (error) {
           console.warn('[SW] تعذر التركيز على النافذة الحالية:', error);

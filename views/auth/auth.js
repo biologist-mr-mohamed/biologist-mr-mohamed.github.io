@@ -1,4 +1,4 @@
-/* نظام المصادقة: تسجيل الدخول وإنشاء الحساب - v5.0.0 */
+/* views/auth/auth.js | نظام المصادقة: تسجيل الدخول وإنشاء الحساب | الإصدار 5.0.0 */
 
 import {
   setSession,
@@ -10,8 +10,14 @@ import {
 import {
   loginUser,
   registerUser,
-  checkPhoneExists
+  checkPhoneExists,
+  resetPasswordByPhone
 } from '../../js/core/api.js';
+
+import {
+  verifyPhoneViaWhatsApp,
+  runForgotPasswordFlow
+} from './whatsapp-verify.js';
 
 // ==== 1. الثوابت ====
 
@@ -44,7 +50,9 @@ const MESSAGES = Object.freeze({
   loginFieldsRequired: 'يجب إدخال رقم الهاتف وكلمة المرور قبل تسجيل الدخول',
   reviewFields: 'يرجى مراجعة الحقول المظللة',
   offline: 'لا يوجد اتصال بالإنترنت، حاول مجددًا بعد عودة الاتصال',
-  registeredLoginFailed: 'تم إنشاء حسابك بنجاح، سجّل الدخول الآن للمتابعة'
+  registeredLoginFailed: 'تم إنشاء حسابك بنجاح، سجّل الدخول الآن للمتابعة',
+  verificationRequired: 'يجب تأكيد رقم هاتفك عبر واتساب لإكمال إنشاء الحساب',
+  passwordResetDone: 'تم تغيير كلمة المرور، سجّل الدخول بها الآن'
 });
 
 const LOGIN_FIELDS = Object.freeze(['phone', 'password']);
@@ -82,7 +90,6 @@ function createInitialState() {
 let $authState = createInitialState();
 
 // ==== 3. أدوات مساعدة للواجهة ====
-// الراوتر يوجّه عند userStateChanged، وهذا احتياط لا يعمل أثناء تنقل جارٍ
 
 function safeToast(message, type = 'info') {
   if (window.modals?.toast) {
@@ -112,7 +119,6 @@ async function getModals() {
 }
 
 // ==== 4. عرض حالة الحقول ====
-// يتبع عقد components.css: .show وhas-error وhas-success
 
 function renderField(container, name, message, visible) {
   const errorEl = container.querySelector(`[data-error="${name}"]`);
@@ -242,7 +248,6 @@ function refreshRegister(state, showAll = false) {
 }
 
 // ==== 7. فحص توفر رقم الهاتف ====
-// النتيجة مخزّنة لتفادي قراءات Firestore المتكررة
 
 async function checkPhoneAvailability(state, phone) {
   if (!AUTH_CONFIG.PHONE_PATTERN.test(phone) || state.phoneCheck.phone === phone) return;
@@ -275,7 +280,6 @@ async function checkPhoneAvailability(state, phone) {
 
 const submitLabels = new WeakMap();
 
-// مؤشر التحميل الموحد للمنصة (.bio-loader من components.css)
 function createBioLoader(size, label) {
   const loader = document.createElement('span');
   loader.className = 'bio-loader bio-loader--auto';
@@ -404,6 +408,19 @@ async function handleRegisterSubmit(event) {
     return;
   }
 
+  state.isSubmitting = true;
+  let verificationToken = null;
+  try {
+    verificationToken = await verifyPhoneViaWhatsApp({ phone: values.phone, purpose: 'register' });
+  } finally {
+    state.isSubmitting = false;
+  }
+
+  if (!verificationToken) {
+    safeToast(MESSAGES.verificationRequired, 'warning');
+    return;
+  }
+
   setSubmitting(state, form, true);
   safeToast('جاري إنشاء الحساب...', 'info');
 
@@ -482,24 +499,6 @@ const PRIVACY_HTML = `
   </div>
 `;
 
-function buildForgotPasswordHtml() {
-  const phone = AUTH_CONFIG.SUPPORT_PHONE;
-  return `
-    <div class="forgot-password-modal">
-      <i class="fas fa-lock lock-icon" aria-hidden="true"></i>
-      <h3>🔐 نسيت كلمة المرور؟</h3>
-      <p>عذراً، لا يمكن استعادة كلمة المرور تلقائياً في هذا الإصدار.</p>
-      <div class="support-info">
-        <p><i class="fas fa-headset" aria-hidden="true"></i>
-          <strong>يرجى التواصل مباشرة مع المشرف أو الدعم الفني لحل المشكلة:</strong></p>
-        <a href="tel:+2${phone}" class="support-number" dir="ltr" target="_blank" rel="noopener">${phone}</a>
-        <p class="support-hint">(اضغط على الرقم للاتصال)</p>
-      </div>
-      <p>أو يمكنك التواصل عبر واتساب على نفس الرقم.</p>
-    </div>
-  `;
-}
-
 async function openAuthModal({ title, html, size = 'medium', confirmText = 'موافق' }) {
   const modals = await getModals();
   if (!modals) {
@@ -522,13 +521,27 @@ function showPrivacyModal() {
   return openAuthModal({ title: 'سياسة الخصوصية', html: PRIVACY_HTML });
 }
 
-function showForgotPasswordModal() {
-  return openAuthModal({
-    title: 'استعادة كلمة المرور',
-    html: buildForgotPasswordHtml(),
-    size: 'small',
-    confirmText: 'حسنًا'
+async function showForgotPasswordModal() {
+  const state = $authState;
+  const loginPhone = state.container?.querySelector('#login-phone');
+
+  const result = await runForgotPasswordFlow({
+    initialPhone: loginPhone?.value.trim() ?? '',
+    supportPhone: AUTH_CONFIG.SUPPORT_PHONE,
+    phonePattern: AUTH_CONFIG.PHONE_PATTERN,
+    passwordPattern: AUTH_CONFIG.PASSWORD_PATTERN,
+    passwordFormatMessage: MESSAGES.passwordFormat,
+    checkPhoneExists,
+    resetPassword: resetPasswordByPhone
   });
+
+  if (!result?.phone) return;
+
+  if (loginPhone) loginPhone.value = result.phone;
+  const passwordInput = state.container?.querySelector('#login-password');
+  if (passwordInput) passwordInput.value = '';
+  safeToast(MESSAGES.passwordResetDone, 'success');
+  passwordInput?.focus();
 }
 
 function handleSocialLogin(providerKey) {
@@ -613,7 +626,6 @@ function handleStageChange(event) {
 }
 
 // ==== 13. ربط الأحداث ====
-// كل المستمعات بإشارة AbortController واحدة لتُزال عند التنظيف
 
 function bindLoginEvents(state, signal) {
   const form = state.container.querySelector('#login-form');

@@ -1,25 +1,16 @@
-/*
- * ⚙️ views/settings/settings.css — أنماط صفحة الإعدادات v5.0.0
- * ============================================================================
- * 📝 المسؤولية: كل عناصر صفحة الإعدادات (كلاسات st- حصرًا، بلا اعتماد على .btn أو .form-control)
- * ✅ يعتمد على توكينز css/variables.css والثيمات الخمسة
- * ✅ الوضع الليلي يتبع متغيرات -light المعاد تعريفها تلقائيًا (بلا تجاوزات)
- * ✅ يتكامل مع: main.css (.container) و components.css (.avatar-wrapper) و modals.css (avatarPicker)
- * ✅ RTL أولًا بخصائص منطقية، Mobile-First، نقاط التوقف: 576 / 768 / 992 / 1200
- * ============================================================================
- */
+/* views/settings/settings.css | ⚙️ views/settings/settings.css — أنماط صفحة الإعدادات | الإصدار 5.0.0 */
 
-/* ===== 1. الحاوية والتوكينز ===== */
+/* ==== 1. الحاوية والتوكينز ==== */
 .settings-page {
   --st-control: 46px;
   --st-pad: var(--space-4);
   --st-btn-radius: var(--btn-border-radius);
-  --st-gradient: linear-gradient(45deg, var(--primary), var(--accent));
+  --st-gradient: linear-gradient(45deg, var(--primary-dark), var(--primary));
   --st-glow: 0 4px 15px rgba(var(--primary-rgb), 0.35);
   --st-error-ink: var(--error);
 
   padding-block: var(--space-2) calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
-  animation: fadeIn var(--duration-base) ease-out;
+  animation: st-fade-in var(--duration-base) ease-out;
 }
 
 @supports (color: color-mix(in srgb, red, blue)) {
@@ -45,7 +36,12 @@
   border: 0;
 }
 
-/* ===== 2. رأس الصفحة ===== */
+/* ==== keyframes خاصة بالصفحة (لا اعتماد على ملفات أخرى) ==== */
+@keyframes st-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes st-fade-in-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes st-spin { to { transform: rotate(360deg); } }
+
+/* ==== 2. رأس الصفحة ==== */
 .st-header { text-align: center; margin-block-end: var(--space-5); }
 
 .st-title {
@@ -61,7 +57,7 @@
 .st-title i { color: var(--primary); }
 .st-subtitle { font-size: var(--font-size-sm); color: var(--text-secondary-light); }
 
-/* ===== 3. شريط التبويبات ===== */
+/* ==== 3. شريط التبويبات ==== */
 .st-tabs {
   display: flex;
   gap: var(--space-1);
@@ -121,7 +117,7 @@
   box-shadow: var(--st-glow);
 }
 
-/* ===== 4. لوحة المحتوى ===== */
+/* ==== 4. لوحة المحتوى ==== */
 .st-panel {
   min-inline-size: 0;
   padding: var(--st-pad);
@@ -131,9 +127,9 @@
   box-shadow: var(--card-shadow);
 }
 
-.st-pane { min-inline-size: 0; animation: contentFadeIn 0.35s ease-out; }
+.st-pane { min-inline-size: 0; animation: st-fade-in-up 0.35s ease-out; }
 
-/* ===== 5. النماذج ===== */
+/* ==== 5. النماذج ==== */
 .st-form { display: flex; flex-direction: column; gap: var(--space-2); }
 .st-form--narrow { max-inline-size: 30rem; }
 
@@ -210,7 +206,7 @@ select.st-input { cursor: pointer; }
 .st-actions { display: flex; justify-content: flex-start; margin-block-start: var(--space-2); }
 .st-actions .st-btn { flex: 1 1 auto; }
 
-/* ===== 6. الأزرار ===== */
+/* ==== 6. الأزرار ==== */
 .st-btn {
   position: relative;
   display: inline-flex;
@@ -247,7 +243,7 @@ select.st-input { cursor: pointer; }
   border: 2px solid currentColor;
   border-inline-end-color: transparent;
   border-radius: 50%;
-  animation: spin 0.75s linear infinite;
+  animation: st-spin 0.75s linear infinite;
 }
 
 .st-btn--primary { background: var(--st-gradient); color: var(--on-primary, #fff); box-shadow: var(--st-glow); }
@@ -264,24 +260,43 @@ select.st-input { cursor: pointer; }
   box-shadow: 0 4px 15px rgba(var(--error-rgb), 0.35);
 }
 
-/* ===== 7. تبويب الصورة الشخصية ===== */
-.st-avatar {
+/* ==== 7. رأس قسم "حسابي" (الصورة + الاسم + تغيير الصورة) ==== */
+.st-profile-head {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  padding-block: var(--space-4);
-  text-align: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  margin-block-end: var(--space-5);
+  background-color: var(--background-light);
+  border: var(--border-width) solid var(--border-color-light);
+  border-radius: var(--border-radius-xl);
 }
 
-.st-avatar-slot { display: flex; align-items: center; justify-content: center; max-inline-size: 100%; }
-.st-avatar-name { font-size: var(--font-size-xl); font-weight: 800; color: var(--text-primary-light); overflow-wrap: anywhere; }
+.st-profile-head-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.st-avatar-slot { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; }
+.st-avatar-name { font-size: var(--font-size-lg); font-weight: 800; color: var(--text-primary-light); overflow-wrap: anywhere; }
 .st-avatar-job { font-size: var(--font-size-sm); color: var(--text-secondary-light); }
 .st-avatar-name:empty,
 .st-avatar-job:empty { display: none; }
-.st-avatar .st-btn { inline-size: 100%; max-inline-size: 18rem; }
+.st-profile-head .st-btn { margin-block-start: var(--space-2); }
 
-/* ===== 8. تبويب المظهر ===== */
+.st-btn--sm { min-block-size: 38px; padding: var(--space-1) var(--space-4); font-size: var(--font-size-sm); }
+
+.st-section-title {
+  margin-block-end: var(--space-4);
+  font-size: var(--font-size-lg);
+  font-weight: 800;
+  color: var(--text-primary-light);
+}
+
+/* ==== 8. تبويب المظهر ==== */
 .st-group {
   display: flex;
   flex-direction: column;
@@ -349,11 +364,11 @@ select.st-input { cursor: pointer; }
   transition: transform var(--duration-fast) var(--transition-ease), box-shadow var(--duration-fast) var(--transition-ease);
 }
 
-.st-swatch[data-color="blue"]   { --st-swatch: #3b82f6; }
-.st-swatch[data-color="pink"]   { --st-swatch: #ec4899; }
-.st-swatch[data-color="green"]  { --st-swatch: #10b981; }
-.st-swatch[data-color="purple"] { --st-swatch: #8b5cf6; }
-.st-swatch[data-color="orange"] { --st-swatch: #f97316; }
+.st-swatch[data-color="blue"]   { --st-swatch: #1976d2; }
+.st-swatch[data-color="pink"]   { --st-swatch: #d81b60; }
+.st-swatch[data-color="green"]  { --st-swatch: #4caf50; }
+.st-swatch[data-color="purple"] { --st-swatch: #9c27b0; }
+.st-swatch[data-color="orange"] { --st-swatch: #ff9800; }
 
 .st-swatch:focus-visible { outline: 2px solid var(--text-primary-light); outline-offset: 3px; }
 .st-swatch[aria-checked="true"] { box-shadow: 0 0 0 2.5px var(--st-swatch); }
@@ -371,7 +386,7 @@ select.st-input { cursor: pointer; }
   color: #fff;
 }
 
-/* ===== 9. مفاتيح التبديل ===== */
+/* ==== 9. مفاتيح التبديل ==== */
 .st-switch-row {
   position: relative;
   display: flex;
@@ -425,7 +440,29 @@ select.st-input { cursor: pointer; }
 .st-switch-input:checked + .st-switch-ui::after { inset-inline-start: 25px; }
 .st-switch-input:focus-visible + .st-switch-ui { outline: 2px solid var(--primary); outline-offset: 3px; }
 
-/* ===== 10. تبويب الأمان ===== */
+.st-switch-list { display: flex; flex-direction: column; gap: var(--space-2); }
+
+.st-switch-icon {
+  flex: 0 0 auto;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--border-radius-full);
+  background-color: rgba(var(--primary-rgb), 0.12);
+  color: var(--primary);
+  font-size: var(--font-size-sm);
+}
+
+.st-switch-icon + .st-switch-text { flex: 1 1 auto; }
+
+.st-switch-row.is-disabled,
+.st-group.is-disabled .st-switch-row { opacity: 0.55; cursor: not-allowed; }
+
+.st-switch-input:disabled + .st-switch-ui { background-color: var(--text-tertiary-light); opacity: 0.7; }
+
+/* ==== 10. تبويب الأمان ==== */
 .st-password { position: relative; direction: ltr; }
 .st-password .st-input { padding-inline-end: 3rem; }
 
@@ -462,7 +499,7 @@ select.st-input { cursor: pointer; }
 .st-danger-text { font-size: var(--font-size-sm); line-height: 1.7; color: var(--text-secondary-light); }
 .st-danger .st-btn { align-self: stretch; margin-block-start: var(--space-1); }
 
-/* ===== 11. حالة "يلزم تسجيل الدخول" ===== */
+/* ==== 11. حالة "يلزم تسجيل الدخول" ==== */
 .st-login-required {
   display: flex;
   flex-direction: column;
@@ -481,9 +518,16 @@ select.st-input { cursor: pointer; }
 
 .st-login-required i { font-size: var(--font-size-3xl); color: var(--warning); }
 
-/* ===== 12. التجاوب (Mobile-First) ===== */
+/* ==== 12. التجاوب (Mobile-First) ==== */
+@media (max-width: 575.98px) {
+  .st-tab { flex-direction: column; gap: var(--space-1); padding-inline: var(--space-2); font-size: var(--font-size-xs); white-space: normal; text-align: center; line-height: 1.3; }
+  .st-tab { flex: 1 1 0; }
+}
+
 @media (max-width: 399.98px) {
   .settings-page { --st-pad: var(--space-3); }
+  .st-profile-head { flex-direction: column; text-align: center; }
+  .st-profile-head-text { align-items: center; }
   .st-title { font-size: var(--font-size-2xl); }
   .st-switch-row { padding: var(--space-3); gap: var(--space-3); }
   .st-segment-btn { flex-direction: column; gap: var(--space-1); min-block-size: 52px; }
@@ -493,7 +537,6 @@ select.st-input { cursor: pointer; }
   .settings-page { --st-pad: var(--space-5); }
   .st-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-actions .st-btn { flex: 0 0 auto; }
-  .st-avatar .st-btn { inline-size: auto; }
   .st-danger { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
   .st-danger-title,
   .st-danger-text { flex: 1 1 100%; }
@@ -536,10 +579,9 @@ select.st-input { cursor: pointer; }
 
 @media (max-height: 480px) and (orientation: landscape) {
   .st-header { margin-block-end: var(--space-3); }
-  .st-avatar { padding-block: var(--space-2); }
 }
 
-/* ===== 13. التفاعل (مؤشر دقيق فقط) ===== */
+/* ==== 13. التفاعل (مؤشر دقيق فقط) ==== */
 @media (hover: hover) and (pointer: fine) {
   .st-tab:hover:not(.is-active):not([aria-selected="true"]) { color: var(--primary); background-color: var(--hover-light); }
   .st-segment-btn:hover:not([aria-checked="true"]) { color: var(--primary); background-color: var(--hover-light); }
@@ -551,7 +593,7 @@ select.st-input { cursor: pointer; }
   .st-password-toggle:hover { color: var(--primary); }
 }
 
-/* ===== 14. الوصولية ===== */
+/* ==== 14. الوصولية ==== */
 @media (prefers-reduced-motion: reduce) {
   .settings-page,
   .st-pane,
@@ -586,7 +628,7 @@ select.st-input { cursor: pointer; }
   .st-switch-input:checked + .st-switch-ui { forced-color-adjust: none; background: Highlight; }
 }
 
-/* ===== 15. الطباعة ===== */
+/* ==== 15. الطباعة ==== */
 @media print {
   .st-tabs,
   .st-actions,

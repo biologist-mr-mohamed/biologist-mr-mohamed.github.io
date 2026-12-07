@@ -1,4 +1,4 @@
-/* إدارة جلسة المستخدم المشفّرة - v5.0.0 */
+/* js/core/session.js | إدارة جلسة المستخدم المشفّرة | الإصدار 5.0.0 */
 
 // ==== 1. الاستيراد ====
 import { EventBus } from './event-bus.js';
@@ -13,8 +13,8 @@ const SESSION_CONFIG = {
   KEY_LENGTH: 256,
   IV_LENGTH: 12,
   REMEMBER_PHONE_KEY: 'biologist_remember_phone',
-  SESSION_EXPIRY_DAYS: 7,
-  MAX_IDLE_TIME: 30 * 60 * 1000
+  LEGACY_FALLBACK_KEY: 'biologist_session_fallback',
+  SESSION_EXPIRY_DAYS: 7
 };
 
 // ==== 3. الحالة الداخلية ====
@@ -25,13 +25,26 @@ let $sessionState = {
   lastActivity: Date.now()
 };
 
+let masterKeyPromise = null;
+let initPromise = null;
+
 // ==== 4. دوال التشفير ====
 
 function isCryptoAvailable() {
   return !!(window.crypto && window.crypto.subtle);
 }
 
-async function deriveMasterKey() {
+function deriveMasterKey() {
+  if (!masterKeyPromise) {
+    masterKeyPromise = computeMasterKey().catch((error) => {
+      masterKeyPromise = null;
+      throw error;
+    });
+  }
+  return masterKeyPromise;
+}
+
+async function computeMasterKey() {
   if (!isCryptoAvailable()) {
     throw new Error('Web Crypto API غير متوفر');
   }
@@ -52,7 +65,7 @@ async function deriveMasterKey() {
     },
     keyMaterial,
     { name: SESSION_CONFIG.ALGORITHM, length: SESSION_CONFIG.KEY_LENGTH },
-    true,
+    false,
     ['encrypt', 'decrypt']
   );
 }
@@ -152,20 +165,42 @@ async function loadRememberedKey() {
   }
 }
 
+function removeLegacyFallback() {
+  try {
+    localStorage.removeItem(SESSION_CONFIG.LEGACY_FALLBACK_KEY);
+  } catch {
+  }
+}
+
+function computeExpiryTimestamp() {
+  const expiry = new Date();
+  expiry.setDate(expiry.getDate() + SESSION_CONFIG.SESSION_EXPIRY_DAYS);
+  return expiry.getTime();
+}
+
 function emitUserStateChanged(detail) {
   EventBus.emit('userStateChanged', detail);
 }
 
 // ==== 5. دوال الجلسة الأساسية ====
 
-export async function initializeSession() {
-  if ($sessionState.isInitialized) return;
+export function initializeSession() {
+  if ($sessionState.isInitialized) return Promise.resolve();
+  if (!initPromise) {
+    initPromise = runSessionInitialization().finally(() => {
+      initPromise = null;
+    });
+  }
+  return initPromise;
+}
 
+async function runSessionInitialization() {
   console.log('🔐 تهيئة نظام الجلسة (v5.0.0)...');
   try {
     if (!isCryptoAvailable()) {
-      console.warn('⚠️ Web Crypto API غير متوفر، سيتم استخدام وضع التوافق (غير آمن للإنتاج)');
-      initializeFallbackSession();
+      console.warn('⚠️ Web Crypto API غير متوفر، لن تُستعاد أي جلسة محفوظة');
+      removeLegacyFallback();
+      $sessionState.isInitialized = true;
       return;
     }
 
@@ -232,29 +267,11 @@ export async function initializeSession() {
 
     emitUserStateChanged({ action: 'login', user: user });
 
-    updateLastActivity();
-
   } catch (error) {
     console.error('❌ فشل تهيئة الجلسة:', error);
     clearSession();
     $sessionState.isInitialized = true;
     window.$currentUser = null;
-  }
-}
-
-function initializeFallbackSession() {
-  try {
-    const stored = localStorage.getItem('biologist_session_fallback');
-    if (stored) {
-      const user = JSON.parse(stored);
-      $sessionState.currentUser = user;
-      window.$currentUser = user;
-      console.warn('⚠️ استخدام جلسة غير مشفرة (وضع التطوير)');
-      emitUserStateChanged({ action: 'login', user });
-    }
-    $sessionState.isInitialized = true;
-  } catch (e) {
-    console.error('فشل تهيئة وضع fallback', e);
   }
 }
 
@@ -270,28 +287,26 @@ export async function setSession(user, rememberMe = false, favorites = null) {
     ? favorites.map(String)
     : (Array.isArray(cleanUser.favorites) ? cleanUser.favorites.map(String) : []);
   if (rememberMe) {
-    const expiry = new Date();
-    expiry.setDate(expiry.getDate() + SESSION_CONFIG.SESSION_EXPIRY_DAYS);
-    cleanUser.expiresAt = expiry.getTime();
+    cleanUser.expiresAt = computeExpiryTimestamp();
   } else {
     delete cleanUser.expiresAt;
   }
 
   try {
     if (!isCryptoAvailable()) {
-      localStorage.setItem('biologist_session_fallback', JSON.stringify(cleanUser));
+      removeLegacyFallback();
       $sessionState.currentUser = cleanUser;
       window.$currentUser = cleanUser;
-      console.warn('⚠️ تم حفظ الجلسة بدون تشفير (وضع التطوير)');
+      console.warn('⚠️ التشفير غير متاح: الجلسة محفوظة في الذاكرة فقط ولن تبقى بعد إعادة التحميل');
       emitUserStateChanged({ action: 'login', user: cleanUser });
       return;
     }
 
     const aesKey = await generateAESKey();
-    
+
     const jsonUser = JSON.stringify(cleanUser);
     const { ciphertext, iv } = await encryptWithKey(jsonUser, aesKey);
-    
+
     const sessionData = {
       ciphertext: arrayBufferToBase64(ciphertext),
       iv: arrayBufferToBase64(iv)
@@ -320,7 +335,7 @@ export async function setSession(user, rememberMe = false, favorites = null) {
   }
 }
 
-export async function updateSessionUser(partial = {}) {
+export async function updateSessionUser(partial = {}, { extendExpiry = false } = {}) {
   const current = $sessionState.currentUser;
   if (!current || !current.id) {
     throw new Error('لا توجد جلسة نشطة للتحديث');
@@ -329,11 +344,12 @@ export async function updateSessionUser(partial = {}) {
   const merged = { ...current, ...partial, id: current.id };
   delete merged.password;
   merged.favorites = Array.isArray(merged.favorites) ? merged.favorites.map(String) : [];
+  if (extendExpiry && isRememberEnabled()) {
+    merged.expiresAt = computeExpiryTimestamp();
+  }
 
   try {
-    if (!isCryptoAvailable()) {
-      localStorage.setItem('biologist_session_fallback', JSON.stringify(merged));
-    } else {
+    if (isCryptoAvailable()) {
       const cryptoKey = (await loadSessionKey()) || (await loadRememberedKey());
       if (!cryptoKey) {
         throw new Error('تعذر العثور على مفتاح الجلسة');
@@ -361,7 +377,7 @@ export async function clearSession() {
   localStorage.removeItem(SESSION_CONFIG.STORAGE_KEY);
   localStorage.removeItem(SESSION_CONFIG.REMEMBER_KEY_STORAGE);
   sessionStorage.removeItem(SESSION_CONFIG.KEY_STORAGE_KEY);
-  localStorage.removeItem('biologist_session_fallback');
+  removeLegacyFallback();
 
   const previousUser = $sessionState.currentUser;
   $sessionState.currentUser = null;
@@ -385,30 +401,29 @@ export function isAuthenticated() {
   return !!$sessionState.currentUser;
 }
 
+export function isRememberEnabled() {
+  try {
+    return localStorage.getItem(SESSION_CONFIG.REMEMBER_KEY_STORAGE) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function isTeacher(user = $sessionState.currentUser) {
-  return user && user.user_type === 'teacher';
+  return Boolean(user && user.user_type === 'teacher');
 }
 
 export function isModerator(user = $sessionState.currentUser) {
-  return user && user.user_type === 'moderator';
+  return Boolean(user && user.user_type === 'moderator');
 }
 
 export function isStudent(user = $sessionState.currentUser) {
-  return user && user.user_type === 'student';
+  return Boolean(user && user.user_type === 'student');
 }
-
 
 export async function updateLastActivity() {
   if (!$sessionState.currentUser) return;
-  
   $sessionState.lastActivity = Date.now();
-  
-  if (window.api && typeof window.api.updateUserActivity === 'function') {
-    try {
-      await window.api.updateUserActivity($sessionState.currentUser.id);
-    } catch (e) {
-    }
-  }
 }
 
 export function setRefreshTokenCallback(callback) {
@@ -423,8 +438,7 @@ export async function refreshSession() {
   }
   const user = await $sessionState.refreshTokenCallback();
   if (user) {
-    const rememberMe = localStorage.getItem(SESSION_CONFIG.REMEMBER_KEY_STORAGE) !== null;
-    await setSession(user, rememberMe);
+    await setSession(user, isRememberEnabled());
   }
   return user;
 }
@@ -452,6 +466,7 @@ export default {
   getCurrentUser,
   getSession,
   isAuthenticated,
+  isRememberEnabled,
   isTeacher,
   isModerator,
   isStudent,

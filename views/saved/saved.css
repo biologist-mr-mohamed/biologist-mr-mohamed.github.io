@@ -1,14 +1,4 @@
-/*
- * 🔖 saved.css - نظام صفحة الدروس المحفوظة v5.0.0
- * ============================================================================
- * 📝 المسؤولية: تنسيق صفحة الدروس المحفوظة (views/saved) فقط
- * ✅ التكامل مع: variables.css · main.css · animations.css · themes/*.css
- * 🎯 المبادئ: RTL-First · كلاسات بادئتها saved- لمنع التسرب · الوضع الليلي عبر المتغيرات
- *    · حركات الـ hover داخل (hover: hover) فقط · احترام تقليل الحركة
- * ⚠️ ملاحظة: متغيرات --transition-* في variables.css اختصارات كاملة (all 0.2s ...)
- *    فلا تُستخدم بعد اسم خاصية؛ نستخدم --duration-* مع --transition-ease
- * ============================================================================
- */
+/* views/saved/saved.css | 🔖 saved.css - نظام صفحة الدروس المحفوظة | الإصدار 5.0.0 */
 
 @keyframes savedRise {
   from { opacity: 0; transform: translateY(14px); }
@@ -20,20 +10,17 @@
   to   { opacity: 1; }
 }
 
-/* اتجاه اللمعة من اليمين لليسار (RTL) */
 @keyframes savedShimmer {
   from { transform: translateX(100%); }
   to   { transform: translateX(-100%); }
 }
 
-/* ==========================================================================
- * 1. المتغيرات المحلية
- * ========================================================================== */
+/* ==== 1. المتغيرات المحلية ==== */
 .saved-page {
-  --saved-border: rgba(var(--primary-rgb), 0.16);
-  --saved-brand-gradient: linear-gradient(135deg, var(--primary), var(--secondary));
-  --saved-glow: rgba(var(--primary-rgb), 0.35);
-  --saved-hover-shadow: 0 16px 36px -14px rgba(var(--primary-rgb), 0.45), 0 0 0 1px rgba(var(--primary-rgb), 0.28);
+  --saved-border: var(--brand-border);
+  --saved-brand-gradient: var(--brand-gradient);
+  --saved-glow: var(--brand-glow);
+  --saved-hover-shadow: var(--brand-hover-shadow);
   --saved-card-radius: var(--border-radius-xl);
   --saved-card-min-width: 260px;
   --saved-cover-ratio: 5 / 3;
@@ -41,22 +28,13 @@
   --saved-tap-size: 44px;
 }
 
-[data-theme="dark"] .saved-page {
-  --saved-border: rgba(var(--accent-rgb), 0.16);
-  --saved-glow: rgba(var(--accent-rgb), 0.3);
-  --saved-hover-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(var(--accent-rgb), 0.3);
-}
-
-/* أجهزة اللمس: أهداف ضغط أكبر */
 @media (pointer: coarse) {
   .saved-page {
     --saved-clear-size: 40px;
   }
 }
 
-/* ==========================================================================
- * 2. حاوية الصفحة (حركة الدخول يتولاها الـ router عبر animations.css)
- * ========================================================================== */
+/* ==== 2. حاوية الصفحة (حركة الدخول يتولاها الـ router عبر animations.css) ==== */
 .saved-page {
   display: flex;
   flex-direction: column;
@@ -64,7 +42,7 @@
   width: 100%;
   max-width: var(--container-width);
   margin-inline: auto;
-  padding-block: var(--space-4) var(--space-6); /* المسافة السفلية للشريط والفوتر يتولاها تخطيط المنصة */
+  padding-block: var(--space-4) var(--space-6);
   padding-inline: max(var(--space-4), env(safe-area-inset-right, 0px)) max(var(--space-4), env(safe-area-inset-left, 0px));
 }
 
@@ -72,9 +50,7 @@
   display: none;
 }
 
-/* ==========================================================================
- * 3. مسار التنقل
- * ========================================================================== */
+/* ==== 3. مسار التنقل ==== */
 .saved-breadcrumb-list {
   display: flex;
   align-items: center;
@@ -119,9 +95,7 @@
   text-decoration: none;
 }
 
-/* ==========================================================================
- * 4. الهيدر والبحث
- * ========================================================================== */
+/* ==== 4. الهيدر والبحث ==== */
 .saved-header {
   position: relative;
   isolation: isolate;
@@ -221,7 +195,7 @@
   background-color: var(--surface-light);
   color: var(--text-primary-light);
   font-family: var(--font-family-arabic);
-  font-size: 1rem; /* 16px على اللمس يمنع تكبير الصفحة تلقائياً في iOS */
+  font-size: 1rem;
   -webkit-appearance: none;
   appearance: none;
   transition: border-color var(--duration-fast) var(--transition-ease);
@@ -265,9 +239,7 @@
   color: var(--error);
 }
 
-/* ==========================================================================
- * 5. شريط الترتيب والعدّاد
- * ========================================================================== */
+/* ==== 5. شريط الترتيب والعدّاد ==== */
 .saved-toolbar {
   display: flex;
   align-items: center;
@@ -279,7 +251,7 @@
   display: flex;
   gap: var(--space-2);
   min-width: 0;
-  padding-block: var(--space-1); /* مساحة لظل الشريحة النشطة داخل منطقة التمرير */
+  padding-block: var(--space-1);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -329,9 +301,7 @@
   white-space: nowrap;
 }
 
-/* ==========================================================================
- * 6. الشبكة
- * ========================================================================== */
+/* ==== 6. الشبكة ==== */
 .saved-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--saved-card-min-width)), 1fr));
@@ -339,15 +309,12 @@
   align-items: stretch;
 }
 
-/* حركة الظهور في أول عرض فقط (لا تتكرر مع البحث والترتيب) */
 .saved-grid.is-entering .saved-card {
   animation: savedRise 0.5s var(--ease-out) backwards;
   animation-delay: calc(var(--saved-i, 0) * 45ms);
 }
 
-/* ==========================================================================
- * 7. بطاقة الدرس المحفوظ
- * ========================================================================== */
+/* ==== 7. بطاقة الدرس المحفوظ ==== */
 .saved-card {
   --saved-stripe: transparent;
   position: relative;
@@ -572,7 +539,6 @@
   background: var(--border-color-light);
 }
 
-/* العرض يُمرَّر من saved.js عبر المتغير --saved-progress (بدون style مضمّن في HTML) */
 .saved-progress-fill {
   width: calc(var(--saved-progress, 0) * 1%);
   height: 100%;
@@ -618,9 +584,7 @@
   transform: translateY(1px);
 }
 
-/* ==========================================================================
- * 8. حالات: لا محفوظات · لا نتائج · زائر · خطأ
- * ========================================================================== */
+/* ==== 8. حالات: لا محفوظات · لا نتائج · زائر · خطأ ==== */
 .saved-empty {
   display: flex;
   flex-direction: column;
@@ -661,7 +625,6 @@
   overflow-wrap: anywhere;
 }
 
-/* زر الحالة الفارغة مستقل (لا يعتمد على .btn من components.css) */
 .saved-empty-btn {
   display: inline-flex;
   align-items: center;
@@ -685,9 +648,7 @@
   transform: scale(0.97);
 }
 
-/* ==========================================================================
- * 9. التحميل الهيكلي (Skeleton)
- * ========================================================================== */
+/* ==== 9. التحميل الهيكلي (Skeleton) ==== */
 .saved-skeleton {
   display: flex;
   flex-direction: column;
@@ -740,11 +701,8 @@
   margin-top: var(--space-2);
 }
 
-/* ==========================================================================
- * 10. التجاوب
- * ========================================================================== */
+/* ==== 10. التجاوب ==== */
 
-/* ---- هاتف ---- */
 @media (max-width: 767px) {
   .saved-page {
     gap: var(--space-4);
@@ -786,7 +744,6 @@
   }
 }
 
-/* ---- هاتف صغير: العدّاد فوق شرائح الترتيب ---- */
 @media (max-width: 479px) {
   .saved-toolbar {
     flex-direction: column;
@@ -804,7 +761,6 @@
   }
 }
 
-/* ---- تابلت وحاسوب ---- */
 @media (min-width: 768px) {
   .saved-page {
     padding-inline: max(var(--space-5), env(safe-area-inset-right, 0px)) max(var(--space-5), env(safe-area-inset-left, 0px));
@@ -817,9 +773,7 @@
   }
 }
 
-/* ==========================================================================
- * 11. التفاعلات (أجهزة المؤشر فقط)
- * ========================================================================== */
+/* ==== 11. التفاعلات (أجهزة المؤشر فقط) ==== */
 @media (hover: hover) and (pointer: fine) {
   .saved-card:hover {
     transform: translateY(-4px);
@@ -866,9 +820,7 @@
   }
 }
 
-/* ==========================================================================
- * 12. إمكانية الوصول
- * ========================================================================== */
+/* ==== 12. إمكانية الوصول ==== */
 .saved-card:focus-visible,
 .saved-sort-chip:focus-visible,
 .saved-unsave-btn:focus-visible,

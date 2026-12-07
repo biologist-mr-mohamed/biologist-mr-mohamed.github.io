@@ -1,86 +1,99 @@
-/* ====== 🌟 الثيم الأزرق السماوي (Blue Sky) - الإصدار 5.0.0 ====== */
-/* ====== يحتوي على جميع المتغيرات اللونية للوضعين النهاري والليلي ====== */
+/* css/themes/theme-blue.css | الثيم اللوني الأزرق. | الإصدار 5.0.0 */
 
-/* 🌞 الوضع النهاري */
+/* ==== 🌟 الثيم الأزرق السماوي (Blue Sky) - الإصدار 5.0.0 ==== */
+/* ==== يحتوي على جميع المتغيرات اللونية للوضعين النهاري والليلي ==== */
+
 :root,
 [data-theme="light"] {
-  --primary: #2196f3;
-  --primary-dark: #1976d2;
+  --primary: #1976d2;
+  --primary-dark: #1565c0;
   --primary-light: #64b5f6;
-  --primary-rgb: 33, 150, 243;
+  --primary-rgb: 25, 118, 210;
   --on-primary: #ffffff;
-  
-  --secondary: #1565c0;
+
+  --secondary: #0d47a1;
   --secondary-light: #42a5f5;
-  --secondary-rgb: 21, 101, 192;
-  
+  --secondary-rgb: 13, 71, 161;
+
   --accent: #00bcd4;
   --accent-dark: #0097a7;
   --accent-rgb: 0, 188, 212;
-  
+
   --background-light: #f0f8ff;
   --surface-light: #ffffff;
-  --surface-hover-light: rgba(33, 150, 243, 0.08);
-  
+  --surface-light-rgb: 255, 255, 255;
+  --surface-hover-light: rgba(25, 118, 210, 0.08);
+
   --text-primary-light: #1a2a3a;
   --text-secondary-light: #4a5a6a;
-  --text-tertiary-light: #617486;
-  
-  --border-color-light: rgba(33, 150, 243, 0.2);
-  --border-color-dark: rgba(33, 150, 243, 0.3);
-  
-  --hover-light: rgba(33, 150, 243, 0.1);
-  --active-light: rgba(33, 150, 243, 0.2);
-  
-  --shadow-sm: 0 2px 8px rgba(33, 150, 243, 0.1);
-  --shadow-md: 0 4px 16px rgba(33, 150, 243, 0.15);
-  --shadow-lg: 0 8px 24px rgba(33, 150, 243, 0.2);
-  --shadow-xl: 0 12px 32px rgba(33, 150, 243, 0.25);
-  
+  --text-tertiary-light: #5c6f81;
+
+  --border-color-light: rgba(25, 118, 210, 0.2);
+  --border-color-dark: rgba(25, 118, 210, 0.3);
+
+  --hover-light: rgba(25, 118, 210, 0.1);
+  --active-light: rgba(25, 118, 210, 0.2);
+
+  --shadow-sm: 0 2px 8px rgba(25, 118, 210, 0.1);
+  --shadow-md: 0 4px 16px rgba(25, 118, 210, 0.15);
+  --shadow-lg: 0 8px 24px rgba(25, 118, 210, 0.2);
+  --shadow-xl: 0 12px 32px rgba(25, 118, 210, 0.25);
+
   --xp-start: #FFD700;
   --xp-end: #FFA000;
   --level-badge-bg: var(--primary);
-  --level-badge-text: #ffffff;
-  --challenge-bg: rgba(33, 150, 243, 0.1);
-  --challenge-border: rgba(33, 150, 243, 0.3);}
+  --level-badge-text: var(--on-primary);
+  --challenge-bg: rgba(25, 118, 210, 0.1);
+  --challenge-border: rgba(25, 118, 210, 0.3);
 
-/* 🌙 الوضع الليلي */
+  --primary-text: #1872cb;
+  --accent-text: #007d8d;
+}
+
 [data-theme="dark"] {
   --primary: #64b5f6;
   --primary-dark: #42a5f5;
   --primary-light: #90caf9;
   --primary-rgb: 100, 181, 246;
   --on-primary: #ffffff;
-  
+
   --secondary: #2196f3;
   --secondary-light: #64b5f6;
   --secondary-rgb: 33, 150, 243;
-  
+
   --accent: #26c6da;
   --accent-dark: #00bcd4;
   --accent-rgb: 38, 198, 218;
-  
+
   --background-light: #0a1929;
   --surface-light: #132f4c;
+  --surface-light-rgb: 19, 47, 76;
   --surface-hover-light: rgba(33, 150, 243, 0.12);
-  
+  --navbar-bg-dark: rgba(10, 25, 41, 0.94);
+  --glass-bg-dark: rgba(19, 47, 76, 0.90);
+
   --text-primary-light: #e3f2fd;
   --text-secondary-light: #b0c4de;
   --text-tertiary-light: #7a9bcb;
-  
+
   --border-color-light: rgba(33, 150, 243, 0.3);
   --border-color-dark: rgba(255, 255, 255, 0.1);
-  
+
   --hover-light: rgba(100, 181, 246, 0.15);
   --active-light: rgba(100, 181, 246, 0.25);
-  
+
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.7);
   --shadow-xl: 0 12px 32px rgba(0, 0, 0, 0.8);
-  
+
   --xp-start: #FFD700;
   --xp-end: #FF8F00;
+  --level-badge-bg: var(--primary);
   --level-badge-text: var(--on-primary);
   --challenge-bg: rgba(100, 181, 246, 0.15);
-  --challenge-border: rgba(100, 181, 246, 0.4);}
+  --challenge-border: rgba(100, 181, 246, 0.4);
+
+  --primary-text: var(--primary);
+  --accent-text: var(--accent);
+}

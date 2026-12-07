@@ -1,4 +1,4 @@
-/* شاشة التحميل وحالتي الخطأ وعدم الاتصال - v5.0.0 */
+/* css/layout/preloader.css | شاشة التحميل وحالتي الخطأ وعدم الاتصال | الإصدار 5.0.0 */
 
 /* ==== 1. الحاوية الرئيسية ==== */
 
@@ -700,7 +700,6 @@ body:has(.preloader.preloader-visible) {
 }
 
 /* ==== 12. شاشة عدم الاتصال ==== */
-/* تعيد استخدام .preloader و .pl-logo و .error-initialization دون تعريف بديل */
 
 .preloader[data-preloader-state="offline"] {
   --pl-wash-color: var(--warning);

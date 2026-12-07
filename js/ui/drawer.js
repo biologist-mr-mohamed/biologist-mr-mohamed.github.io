@@ -1,4 +1,4 @@
-/* القائمة الجانبية - v5.0.0 */
+/* js/ui/drawer.js | القائمة الجانبية | الإصدار 5.0.0 */
 
 // ==== 1. الاستيراد ====
 import { clearSession, getCurrentUser } from '../core/session.js';
@@ -19,7 +19,6 @@ const DRAWER_CONSTANTS = Object.freeze({
   FOCUS_DELAY_MS: 100,
   LOGOUT_NAVIGATE_DELAY_MS: 300,
   LOGOUT_TOAST_DELAY_MS: 400,
-  // نفس شرط وضع الكمبيوتر في variables.css و navbar.css و drawer.css و navbar.js — لا يُغيَّر منفردًا
   DESKTOP_QUERY: '(min-width: 992px) and (hover: hover) and (pointer: fine)',
   POPOVER_EDGE_GAP_PX: 8,
   POPOVER_FALLBACK_WIDTH_PX: 360,
@@ -31,7 +30,6 @@ const FOCUSABLE_SELECTOR =
 
 const TRIGGER_SELECTOR = '[aria-controls="sidebar"]';
 
-// أسماء مسارات التفاصيل → القسم الذي تتبعه في القائمة
 const ROUTE_ALIASES = Object.freeze({
   'lesson-view': 'lessons',
   lesson: 'lessons',
@@ -387,7 +385,6 @@ function openDrawer() {
     overlay?.classList.add(DRAWER_CONSTANTS.OVERLAY_VISIBLE_CLASS);
     overlay?.setAttribute('aria-hidden', 'false');
 
-    // القائمة المنبثقة لا تقفل سكرول الصفحة
     if (!popover) document.body.classList.add(DRAWER_CONSTANTS.OPEN_CLASS);
     updateTriggersExpanded(true);
     $drawerState.isOpen = true;
@@ -435,7 +432,6 @@ function closeDrawer(force = false, { restoreFocus = true } = {}) {
 
     $drawerState.isOpen = false;
 
-    // الإغلاق القسري (من الراوتر بعد كل تنقل) لا يرجّع التركيز ولا يبعت أحداثًا إلا لو القائمة كانت مفتوحة فعلًا
     if (wasOpen) {
       if (restoreFocus) restoreOpenerFocus();
       $drawerState.opener = null;
@@ -464,7 +460,6 @@ function handleDrawerKeydown(event) {
     return;
   }
 
-  // القائمة المنبثقة غير مودال: لا فخ للتاب، والخروج منها بالتاب يقفلها (handleSidebarFocusOut)
   if (event.key !== 'Tab' || isPopoverMode()) return;
 
   const focusable = getFocusableElements();
@@ -1058,7 +1053,6 @@ function bindDrawerEvents() {
   shareBtn?.addEventListener('click', handleSharePlatform);
   copyLinkBtn?.addEventListener('click', handleCopyCurrentLink);
 
-  // التنقل نفسه يتولاه معالج النقر العام في الراوتر (data-nav-target) — هنا نقفل القائمة فقط
   sidebar.addEventListener('click', (event) => {
     const link = event.target.closest('[data-nav-target]');
     if (!link || link.hasAttribute('disabled')) return;

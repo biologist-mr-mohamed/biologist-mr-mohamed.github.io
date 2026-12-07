@@ -1,4 +1,4 @@
-/* نظام التوجيه وإدارة صفحات SPA - v5.0.0 */
+/* js/core/router.js | نظام التوجيه وإدارة صفحات SPA (انتقالات انسيابية: تحضير مسبق + تبديل ذري) | الإصدار 5.0.0 */
 
 // ==== 1. استيراد الأنظمة المركزية ====
 import { getCurrentUser, isTeacher, isModerator } from './session.js';
@@ -163,7 +163,7 @@ export const ROUTES_CONFIG = {
     css: '/views/dashboard/dashboard.css',
     requiresAuth: true,
     requiresAdmin: true,
-    restrictToModerator: true, 
+    restrictToModerator: true,
     redirectIfLoggedIn: false,
     title: 'لوحة التحكم',
     initFunction: 'initializePage',
@@ -179,7 +179,7 @@ export const ROUTES_CONFIG = {
   script: '/views/dashboard/dashboard.js',
   css: '/views/dashboard/dashboard.css',
   requiresAuth: true,
-  requiresAdmin: true,  
+  requiresAdmin: true,
   title: 'لوحة المشرف',
   initFunction: 'initializePage',
   cleanupFunction: 'cleanupPage',
@@ -232,20 +232,21 @@ export const ROUTES_CONFIG = {
     exact: true,
     prefetch: true
   },
- notifications: {
-  path: '/notifications',
-  file: '/views/home/home.html',
-  script: '/views/home/home.js',
-  css: '/views/home/home.css',
-  requiresAuth: true,
-  title: 'الإشعارات', 
-  initFunction: 'initializePage',
-  cleanupFunction: 'cleanupPage',
-  pageType: 'home',
-  swipeEnabled: false,
-  exact: true,
-  prefetch: false 
-}
+  notifications: {
+    path: '/notifications',
+    file: '/views/notifications/notifications.html',
+    script: '/views/notifications/notifications.js',
+    css: '/views/notifications/notifications.css',
+    requiresAuth: true,
+    redirectIfLoggedIn: false,
+    title: 'الإشعارات',
+    initFunction: 'initializePage',
+    cleanupFunction: 'cleanupPage',
+    pageType: 'notifications',
+    swipeEnabled: false,
+    exact: true,
+    prefetch: true
+  }
 };
 
 // ==== 3. الحالة الداخلية ====
@@ -253,28 +254,43 @@ const routerState = {
   initialized: false,
   currentRoute: null,
   currentParams: { path: {}, query: {} },
-  isNavigating: false,
+  currentIdx: 0,
   previousRoute: null,
   navigationHistory: [],
   lastError: null,
   scrollPositions: new Map(),
-  prefetchControllers: [],
   hooks: { beforeNavigate: [], afterNavigate: [] },
+
+  styleLinks: new Map(),
   currentStylePath: null,
-  loadedStyles: new Map(),
-  
   htmlCache: new Map(),
+  htmlPending: new Map(),
   loadedModules: new Map(),
-  
-  prefetchedAssets: new Set(),
-  
+  modulePending: new Map(),
+  warmedRoutes: new Set(),
+
+  phase: 'idle',
   currentNavToken: 0,
-  
+  viewToken: 0,
+  pending: null,
+  queued: null,
+  initPromise: null,
+
   currentCleanup: null,
   currentViewContainer: null,
-  cleanupFns: [],       
+  cleanupFns: [],
+
+  progressEl: null,
+  progressTimer: null,
+  progressCleanTimer: null,
+  idleWarmHandle: null,
+
   debugMode: (typeof window !== 'undefined' && window.location && window.location.hostname === 'localhost')
 };
+
+const INIT_SETTLE_TIMEOUT_MS = 1200;
+const PROGRESS_DELAY_MS = 160;
+const STYLE_TIMEOUT_MS = 5000;
 
 function registerCleanup(fn) {
   if (typeof fn === 'function') {
@@ -377,72 +393,64 @@ function checkAccess(route, user) {
 }
 
 // ==== 7. نظام CSS الذكي ====
-async function loadPageStyle(cssPath, routeName) {
-  if (!cssPath) return;
+function ensureStyle(cssPath, routeName, { silent = false } = {}) {
+  if (!cssPath) return Promise.resolve(null);
   const resolvedPath = resolveUrl(cssPath);
-  
-  if (routerState.currentStylePath === resolvedPath) return;
-  
-  const existingStyle = routerState.loadedStyles.get(resolvedPath);
-  if (existingStyle && existingStyle.link && document.head.contains(existingStyle.link)) {
-    if (routerState.currentStylePath && routerState.loadedStyles.get(routerState.currentStylePath)?.link) {
-      routerState.loadedStyles.get(routerState.currentStylePath).link.disabled = true;
-    }
-    existingStyle.link.disabled = false;
-    routerState.currentStylePath = resolvedPath;
-    return;
+
+  const existing = routerState.styleLinks.get(resolvedPath);
+  if (existing) {
+    if (existing.link.isConnected) return existing.ready;
+    routerState.styleLinks.delete(resolvedPath);
   }
-  
-  if (routerState.currentStylePath && routerState.loadedStyles.get(routerState.currentStylePath)?.link) {
-    const old = routerState.loadedStyles.get(routerState.currentStylePath);
-    old.link.remove();
-    routerState.loadedStyles.delete(routerState.currentStylePath);
-    routerState.currentStylePath = null;
-  }
-  
-  return new Promise((resolve) => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = resolvedPath;
-    link.setAttribute('data-route', routeName);
-    
+
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = resolvedPath;
+  link.media = 'not all';
+  link.setAttribute('data-route-style', routeName);
+
+  const ready = new Promise((resolve) => {
+    let settled = false;
     let timeoutId = null;
-    let resolved = false;
-    
-    const done = () => {
-      if (resolved) return;
-      resolved = true;
-      if (timeoutId) clearTimeout(timeoutId);
-      resolve();
+
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      resolve(value);
     };
-    
+
     timeoutId = setTimeout(() => {
-      console.warn(`⚠️ Router: انتهت مهلة تحميل CSS "${resolvedPath}"، متابعة بدون CSS`);
-      if (window.modals?.toast) {
+      console.warn(`⚠️ Router: انتهت مهلة تحميل CSS "${resolvedPath}"، متابعة بدون انتظاره`);
+      if (!silent && window.modals?.toast) {
         window.modals.toast('⚠️ تأخر تحميل تنسيق الصفحة، سيتم العرض بشكل مبسط', 'warning', 4000);
       }
-      done();
-    }, 5000);
-    
-    link.onload = () => {
-      clearTimeout(timeoutId);
-      routerState.loadedStyles.set(resolvedPath, { link, timestamp: Date.now() });
-      routerState.currentStylePath = resolvedPath;
-      done();
-    };
+      finish(resolvedPath);
+    }, STYLE_TIMEOUT_MS);
+
+    link.onload = () => finish(resolvedPath);
     link.onerror = () => {
-      clearTimeout(timeoutId);
       console.warn(`⚠️ Router: فشل تحميل CSS "${resolvedPath}"`);
       link.remove();
-      routerState.loadedStyles.delete(resolvedPath);
-      if (window.modals?.toast) {
+      routerState.styleLinks.delete(resolvedPath);
+      if (!silent && window.modals?.toast) {
         window.modals.toast('⚠️ فشل تحميل تنسيق الصفحة، قد تظهر بشكل غير مكتمل', 'error', 4000);
       }
-      done();
+      finish(null);
     };
-    
-    document.head.appendChild(link);
   });
+
+  routerState.styleLinks.set(resolvedPath, { link, ready });
+  document.head.appendChild(link);
+  return ready;
+}
+
+function activateStyle(resolvedPath) {
+  routerState.styleLinks.forEach((entry, path) => {
+    const media = path === resolvedPath ? 'all' : 'not all';
+    if (entry.link.media !== media) entry.link.media = media;
+  });
+  routerState.currentStylePath = resolvedPath || null;
 }
 
 // ==== 8. تحميل HTML مع التخزين المؤقت ====
@@ -451,15 +459,24 @@ async function loadHTML(url) {
   if (routerState.htmlCache.has(resolved)) {
     return routerState.htmlCache.get(resolved);
   }
-  const response = await fetch(resolved, { cache: 'no-cache' });
-  if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`);
-  const html = await response.text();
-  if (routerState.htmlCache.size > 30) {
-    const firstKey = routerState.htmlCache.keys().next().value;
-    routerState.htmlCache.delete(firstKey);
+  if (routerState.htmlPending.has(resolved)) {
+    return routerState.htmlPending.get(resolved);
   }
-  routerState.htmlCache.set(resolved, html);
-  return html;
+
+  const request = (async () => {
+    const response = await fetch(resolved, { cache: 'no-cache' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`);
+    const html = await response.text();
+    if (routerState.htmlCache.size > 30) {
+      const firstKey = routerState.htmlCache.keys().next().value;
+      routerState.htmlCache.delete(firstKey);
+    }
+    routerState.htmlCache.set(resolved, html);
+    return html;
+  })().finally(() => routerState.htmlPending.delete(resolved));
+
+  routerState.htmlPending.set(resolved, request);
+  return request;
 }
 
 // ==== 9. تحميل الوحدات ====
@@ -468,62 +485,70 @@ async function loadScript(url, retries = 3, delay = 500) {
   if (routerState.loadedModules.has(resolved)) {
     return routerState.loadedModules.get(resolved);
   }
-  let lastError = null;
-  for (let attempt = 1; attempt <= retries; attempt++) {
-    try {
-      let fetchUrl = resolved;
-      if (routerState.debugMode) {
-        fetchUrl += (fetchUrl.includes('?') ? '&' : '?') + `t=${Date.now()}`;
+  if (routerState.modulePending.has(resolved)) {
+    return routerState.modulePending.get(resolved);
+  }
+
+  const request = (async () => {
+    let lastError = null;
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        let fetchUrl = resolved;
+        if (routerState.debugMode) {
+          fetchUrl += (fetchUrl.includes('?') ? '&' : '?') + `t=${Date.now()}`;
+        }
+        const module = await import(fetchUrl);
+        routerState.loadedModules.set(resolved, module);
+        log(`📦 Router: تم تحميل "${url}" (محاولة ${attempt}/${retries})`);
+        return module;
+      } catch (err) {
+        lastError = err;
+        log(`⚠️ فشل تحميل "${url}" (${attempt}/${retries})`, err.message);
+        if (attempt < retries) await new Promise(r => setTimeout(r, delay * attempt));
       }
-      const module = await import(fetchUrl);
-      routerState.loadedModules.set(resolved, module);
-      log(`📦 Router: تم تحميل "${url}" (محاولة ${attempt}/${retries})`);
-      return module;
-    } catch (err) {
-      lastError = err;
-      log(`⚠️ فشل تحميل "${url}" (${attempt}/${retries})`, err.message);
-      if (attempt < retries) await new Promise(r => setTimeout(r, delay * attempt));
     }
-  }
-  throw new Error(`فشل تحميل "${url}" بعد ${retries} محاولات: ${lastError.message}`);
+    throw new Error(`فشل تحميل "${url}" بعد ${retries} محاولات: ${lastError.message}`);
+  })().finally(() => routerState.modulePending.delete(resolved));
+
+  routerState.modulePending.set(resolved, request);
+  return request;
 }
 
-// ==== 10. عرض حالات التحميل والخطأ ====
-function showLoadingState(container, title = '') {
-  if (!container) return;
-  let loader = container.querySelector('.router-loader');
-  if (!loader) {
-    loader = document.createElement('div');
-    loader.className = 'router-loader';
-    loader.innerHTML = `
-      <div class="loader-spinner"><div class="spinner-circle"></div></div>
-      <p class="loader-text">جاري تحميل ${escapeHtml(title)}...</p>
-      <div class="loader-progress-container"><div class="loader-progress-bar"></div></div>
-    `;
-    container.appendChild(loader);
-  } else {
-    const textEl = loader.querySelector('.loader-text');
-    if (textEl) textEl.textContent = title ? `جاري تحميل ${title}...` : 'جاري تحميل المحتوى...';
-    loader.style.display = 'flex';
-  }
-  const progressBar = loader.querySelector('.loader-progress-bar');
-  if (progressBar) {
-    let width = 0;
-    const interval = setInterval(() => {
-      if (width >= 90) clearInterval(interval);
-      else { width += 5; progressBar.style.width = width + '%'; }
-    }, 200);
-    loader.dataset.progressInterval = interval;
-  }
+// ==== 10. مؤشر التقدم وحالات الخطأ ====
+function getProgressEl() {
+  if (routerState.progressEl && routerState.progressEl.isConnected) return routerState.progressEl;
+  const el = document.createElement('div');
+  el.className = 'router-progress';
+  el.setAttribute('aria-hidden', 'true');
+  const bar = document.createElement('div');
+  bar.className = 'router-progress__bar';
+  el.appendChild(bar);
+  document.body.appendChild(el);
+  routerState.progressEl = el;
+  return el;
 }
 
-function hideLoadingState(container) {
-  if (!container) return;
-  const loader = container.querySelector('.router-loader');
-  if (loader) {
-    if (loader.dataset.progressInterval) clearInterval(parseInt(loader.dataset.progressInterval));
-    loader.style.display = 'none';
-  }
+function startProgress() {
+  clearTimeout(routerState.progressTimer);
+  clearTimeout(routerState.progressCleanTimer);
+  routerState.progressTimer = setTimeout(() => {
+    const el = getProgressEl();
+    el.classList.remove('is-active', 'is-done');
+    void el.offsetWidth;
+    el.classList.add('is-active');
+  }, PROGRESS_DELAY_MS);
+}
+
+function finishProgress() {
+  clearTimeout(routerState.progressTimer);
+  routerState.progressTimer = null;
+  const el = routerState.progressEl;
+  if (!el || !el.classList.contains('is-active')) return;
+  el.classList.add('is-done');
+  clearTimeout(routerState.progressCleanTimer);
+  routerState.progressCleanTimer = setTimeout(() => {
+    el.classList.remove('is-active', 'is-done');
+  }, 450);
 }
 
 function showErrorState(container, error, routeName, params) {
@@ -552,37 +577,55 @@ function showErrorState(container, error, routeName, params) {
   container.querySelector('.reload-btn')?.addEventListener('click', () => location.reload());
 }
 
-
 // ==== 11. نظام الانتقالات ====
-async function performPageTransition(container, html, pageType, direction = 'enter') {
-  if (!container) return;
-  
-  const hasAnimations = window.animations && typeof window.animations.exitPage === 'function' && typeof window.animations.enterPage === 'function';
-  
-  if (direction === 'exit') {
-    EventBus.emit('pageTransitionStart', { pageType, direction: 'exit' });
-    if (hasAnimations) {
-      try {
-        await window.animations.exitPage(pageType, container);
-      } catch (e) {
-        log('⚠️ فشل حركة الخروج', e);
-      }
+function isDetailRoute(name) {
+  return String(ROUTES_CONFIG[name]?.path || '').includes(':');
+}
+
+function getTransitionDirection(fromRoute, toRoute, options = {}) {
+  if (options.direction) return options.direction;
+  if (!fromRoute || fromRoute === toRoute) return 'none';
+  const fromDetail = isDetailRoute(fromRoute);
+  const toDetail = isDetailRoute(toRoute);
+  if (fromDetail && !toDetail) return 'back';
+  if (toDetail && !fromDetail) return 'forward';
+  if (fromDetail && toDetail) return options.skipHistory ? 'back' : 'forward';
+  return 'tab';
+}
+
+async function runExitTransition(container, pageType, direction) {
+  const api = window.animations;
+  EventBus.emit('pageTransitionStart', { pageType, direction: 'exit' });
+  if (api && typeof api.exitPage === 'function') {
+    try {
+      await api.exitPage(pageType, container, direction);
+    } catch (e) {
+      log('⚠️ فشل حركة الخروج', e);
     }
-    EventBus.emit('pageTransitionEnd', { pageType, direction: 'exit' });
   }
-  
-  if (direction === 'enter') {
-    EventBus.emit('pageTransitionStart', { pageType, direction: 'enter' });
-    container.innerHTML = html;
-    if (hasAnimations) {
-      try {
-        await window.animations.enterPage(pageType, container);
-      } catch (e) {
+  EventBus.emit('pageTransitionEnd', { pageType, direction: 'exit' });
+}
+
+function startEnterTransition(container, pageType, direction) {
+  const api = window.animations;
+  EventBus.emit('pageTransitionStart', { pageType, direction: 'enter' });
+  let done = Promise.resolve();
+  if (api && typeof api.enterPage === 'function') {
+    try {
+      done = Promise.resolve(api.enterPage(pageType, container, direction)).catch((e) => {
         log('⚠️ فشل حركة الدخول', e);
-      }
+      });
+    } catch (e) {
+      log('⚠️ فشل حركة الدخول', e);
     }
-    EventBus.emit('pageTransitionEnd', { pageType, direction: 'enter' });
   }
+  return done.then(() => {
+    EventBus.emit('pageTransitionEnd', { pageType, direction: 'enter' });
+  });
+}
+
+function resetPageTransition(container) {
+  try { window.animations?.resetPage?.(container); } catch (_) { }
 }
 
 // ==== 12. تنظيف الصفحة الحالية ====
@@ -627,111 +670,194 @@ function buildPath(routeName, params) {
 
 // ==== 14. تحميل الصفحة الأساسية ====
 
+async function prepareView(route, routeName) {
+  const [stylePath, html, module] = await Promise.all([
+    ensureStyle(route.css, routeName),
+    loadHTML(route.file),
+    route.script ? loadScript(route.script) : Promise.resolve(null)
+  ]);
+  return { stylePath, html, module };
+}
+
+async function settleCurrentInit() {
+  const pending = routerState.initPromise;
+  if (!pending) return;
+  await Promise.race([
+    pending.catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, INIT_SETTLE_TIMEOUT_MS))
+  ]);
+  if (routerState.initPromise === pending) routerState.initPromise = null;
+}
+
+function restoreScrollPosition(key) {
+  const target = routerState.scrollPositions.get(key) || 0;
+  if (!target) return;
+  let tries = 0;
+  const attempt = () => {
+    if (window.scrollY > 40) return;
+    const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    if (maxY >= target - 2 || tries >= 30) {
+      window.scrollTo({ top: Math.min(target, maxY), behavior: 'instant' });
+      return;
+    }
+    tries += 1;
+    requestAnimationFrame(attempt);
+  };
+  attempt();
+}
+
+function revertOptimisticNav() {
+  if (routerState.currentRoute && window.navbar?.updateCurrentPage) {
+    window.navbar.updateCurrentPage(routerState.currentRoute);
+  }
+}
+
+function flushQueuedNavigation() {
+  const queued = routerState.queued;
+  if (!queued || routerState.phase === 'committing') return;
+  routerState.queued = null;
+  setTimeout(() => navigateTo(queued.routeName, queued.params, queued.options), 0);
+}
+
+function cancelPendingNavigation() {
+  if (!routerState.pending) return;
+  routerState.currentNavToken += 1;
+  routerState.pending = null;
+  if (routerState.phase === 'preparing') routerState.phase = 'idle';
+  finishProgress();
+  revertOptimisticNav();
+}
+
+function handlePrepareFailure(error, route, routeName, params, container, hadView) {
+  console.error(`❌ فشل تحضير "${routeName}"`, error);
+  if (route.file) routerState.htmlCache.delete(resolveUrl(route.file));
+  routerState.lastError = { route: routeName, error: error.message, timestamp: Date.now() };
+  routerState.pending = null;
+  routerState.phase = 'idle';
+  finishProgress();
+  EventBus.emit('router:error', { route: routeName, error: error.message });
+
+  if (hadView) {
+    revertOptimisticNav();
+    EventBus.emit('app:error', { message: `خطأ في تحميل الصفحة: ${error.message}`, silent: true, context: { route: routeName } });
+    window.modals?.toast?.('تعذّر فتح الصفحة، تأكد من اتصالك وحاول مرة أخرى', 'error', 4000);
+  } else {
+    EventBus.emit('app:error', { message: `خطأ في تحميل الصفحة: ${error.message}`, silent: false, context: { route: routeName } });
+    showErrorState(container, error, routeName, params);
+  }
+  flushQueuedNavigation();
+}
+
 async function loadView(routeName, params, options = {}) {
   const route = ROUTES_CONFIG[routeName];
   if (!route) return navigateTo('not-found', {}, { replace: true });
-  
-  const mainContainer = document.getElementById('app-router-view');
-  if (routerState.prefetchControllers.length) {
-  routerState.prefetchControllers.forEach(controller => controller.abort());
-  routerState.prefetchControllers = [];
-}
-  if (!mainContainer) throw new Error('العنصر #app-router-view غير موجود');
-  
-  if (routerState.isNavigating && !options.force) {
-    log('⏳ تنقل جاري، انتظر...');
+
+  const container = document.getElementById('app-router-view');
+  if (!container) throw new Error('العنصر #app-router-view غير موجود');
+
+  const navToken = ++routerState.currentNavToken;
+  const hadView = Boolean(routerState.currentRoute);
+  routerState.pending = { token: navToken, routeName, params };
+  routerState.phase = 'preparing';
+  routerState.currentViewContainer = container;
+
+  for (const hook of routerState.hooks.beforeNavigate) {
+    try { await hook({ route: routeName, params, options }); } catch (e) { console.log(e); }
+  }
+
+  EventBus.emit('navigationStart', { route: routeName, params, token: navToken });
+  if (hadView && window.navbar?.updateCurrentPage) window.navbar.updateCurrentPage(routeName);
+  startProgress();
+
+  let prepared;
+  try {
+    prepared = await prepareView(route, routeName);
+  } catch (error) {
+    if (navToken !== routerState.currentNavToken) return;
+    handlePrepareFailure(error, route, routeName, params, container, hadView);
+    return;
+  }
+  if (navToken !== routerState.currentNavToken) {
+    log(`🛑 Navigation superseded (token ${navToken})`);
     return;
   }
 
-  const navToken = ++routerState.currentNavToken;
-  routerState.isNavigating = true;
-  routerState.currentViewContainer = mainContainer;
+  routerState.phase = 'committing';
+  routerState.pending = null;
+  finishProgress();
 
-  // حفظ موضع التمرير قبل تحديث الحالة بالمسار الجديد
-  if (routerState.currentRoute) {
-    const oldKey = `${routerState.currentRoute}_${JSON.stringify(routerState.currentParams)}`;
-    routerState.scrollPositions.set(oldKey, window.scrollY);
-    if (routerState.scrollPositions.size > 50) {
-      routerState.scrollPositions.delete(routerState.scrollPositions.keys().next().value);
-    }
-  }
+  const fromRoute = routerState.currentRoute;
+  const direction = getTransitionDirection(fromRoute, routeName, options);
+  const fromPageType = fromRoute ? (ROUTES_CONFIG[fromRoute]?.pageType || 'default') : 'default';
+  const viewToken = ++routerState.viewToken;
+  let swapped = false;
 
-  routerState.previousRoute = routerState.currentRoute;
-  routerState.currentRoute = routeName;
-  routerState.currentParams = params;
-  
-  for (const hook of routerState.hooks.beforeNavigate) {
-    try { await hook({ route: routeName, params, options }); } catch(e) { console.log(e); }
-  }
-  
-  EventBus.emit('navigationStart', { route: routeName, params, token: navToken });
-  
   try {
-    await cleanupCurrentView();
-    
-    const previousPageType = routerState.previousRoute ? ROUTES_CONFIG[routerState.previousRoute]?.pageType : 'default';
-    await performPageTransition(mainContainer, '', previousPageType, 'exit');
-    
-    if (navToken !== routerState.currentNavToken) {
-      log(`🛑 Navigation cancelled (token ${navToken} vs ${routerState.currentNavToken})`);
-      return;
-    }
-    
-    // العودة لأعلى الصفحة فورًا قبل التحميل (بدون smooth) حتى لا يظهر اللودر عند الفوتر
-    if (!options.skipHistory) window.scrollTo({ top: 0, behavior: 'instant' });
+    await settleCurrentInit();
 
-    showLoadingState(mainContainer, route.title);
-    
-    if (route.css) await loadPageStyle(route.css, routeName).catch(e => log(e));
-    
-    const html = await loadHTML(route.file);
-    if (navToken !== routerState.currentNavToken) {
-      log(`🛑 Navigation cancelled after HTML load (token ${navToken})`);
-      return;
+    if (fromRoute) {
+      const oldKey = `${fromRoute}_${JSON.stringify(routerState.currentParams)}`;
+      routerState.scrollPositions.set(oldKey, window.scrollY);
+      if (routerState.scrollPositions.size > 50) {
+        routerState.scrollPositions.delete(routerState.scrollPositions.keys().next().value);
+      }
     }
-    
-    await performPageTransition(mainContainer, html, route.pageType, 'enter');
-    
+
+    if (hadView) await runExitTransition(container, fromPageType, direction);
+    await cleanupCurrentView();
+
+    activateStyle(prepared.stylePath);
+    routerState.previousRoute = fromRoute;
+    routerState.currentRoute = routeName;
+    routerState.currentParams = params;
+    container.setAttribute('data-route', routeName);
+    container.innerHTML = prepared.html;
+
     let title = route.title;
     if (params.path?.id && (routeName === 'lesson-view' || routeName === 'exam-view' || routeName === 'group-view')) {
       title += ` - ${params.path.id}`;
     }
     document.title = `بيولوجست | ${title}`;
-    
-    if (route.script) {
-      const module = await loadScript(route.script);
-      if (navToken !== routerState.currentNavToken) {
-        log(`🛑 Navigation cancelled after script load (token ${navToken})`);
-        return;
-      }
-      if (module[route.cleanupFunction]) {
-        routerState.currentCleanup = () => module[route.cleanupFunction]();
-      }
-      const initFn = module[route.initFunction] || (() => {});
-      await initFn(mainContainer, params);
-    }
-    
+
+    window.scrollTo({ top: 0, behavior: 'instant' });
     commitHistory(routeName, params, options);
-    
-    hideLoadingState(mainContainer);
-    
-    if (options.skipHistory === true) {
-      const newKey = `${routeName}_${JSON.stringify(params)}`;
-      const savedY = routerState.scrollPositions.get(newKey);
-      if (savedY) window.scrollTo({ top: savedY });
-      else window.scrollTo({ top: 0 });
+    routerState.currentIdx = readEntry()?.idx ?? 0;
+    swapped = true;
+
+    startEnterTransition(container, route.pageType, direction);
+
+    const module = prepared.module;
+    routerState.currentCleanup = module && module[route.cleanupFunction]
+      ? () => module[route.cleanupFunction]()
+      : null;
+    const initFn = module ? module[route.initFunction] : null;
+
+    routerState.phase = 'idle';
+    flushQueuedNavigation();
+
+    if (typeof initFn === 'function') {
+      const initPromise = Promise.resolve().then(() => initFn(container, params));
+      routerState.initPromise = initPromise;
+      await initPromise;
+      if (routerState.initPromise === initPromise) routerState.initPromise = null;
     }
-    
-    EventBus.emit('pageChanged', { page: routeName, params, previous: routerState.previousRoute, pageType: route.pageType });
-    
+
+    if (routerState.viewToken !== viewToken) return;
+
+    if (options.skipHistory === true || direction === 'back') {
+      restoreScrollPosition(`${routeName}_${JSON.stringify(params)}`);
+    }
+
+    EventBus.emit('pageChanged', { page: routeName, params, previous: fromRoute, pageType: route.pageType });
+
     for (const hook of routerState.hooks.afterNavigate) {
-      try { await hook({ route: routeName, params, options }); } catch(e) { console.log(e); }
+      try { await hook({ route: routeName, params, options }); } catch (e) { console.log(e); }
     }
     if (window.navbar?.updateCurrentPage) window.navbar.updateCurrentPage(routeName);
     if (window.drawer?.close) window.drawer.close(true);
-    
-    setTimeout(() => prefetchInternalLinks(mainContainer), 1500);
-    
+
+    scheduleIdleWarm();
+
     log(`✅ Router: تم تحميل "${routeName}" بنجاح (token ${navToken})`);
   } catch (error) {
     console.error(`❌ فشل تحميل "${routeName}"`, error);
@@ -739,29 +865,29 @@ async function loadView(routeName, params, options = {}) {
     routerState.lastError = { route: routeName, error: error.message, timestamp: Date.now() };
     EventBus.emit('router:error', { route: routeName, error: error.message });
     EventBus.emit('app:error', { message: `خطأ في تحميل الصفحة: ${error.message}`, silent: false, context: { route: routeName } });
-    showErrorState(mainContainer, error, routeName, params);
-  } finally {
-    // لا نفك القفل إذا كان هناك تنقل أحدث يعمل
-    if (navToken === routerState.currentNavToken) {
-      routerState.isNavigating = false;
+    resetPageTransition(container);
+    if (swapped) {
+      if (routerState.viewToken === viewToken) showErrorState(container, error, routeName, params);
+    } else {
+      revertOptimisticNav();
+      window.modals?.toast?.('تعذّر فتح الصفحة، حاول مرة أخرى', 'error', 4000);
     }
+  } finally {
+    if (routerState.phase === 'committing') routerState.phase = 'idle';
+    flushQueuedNavigation();
   }
 }
 
 // ==== 15. التنقل الرئيسي ====
 export async function navigateTo(routeName, params = {}, options = {}) {
-  if (routerState.isNavigating && !options.force) {
-    log('⏳ Router: انتظر اكتمال التنقل الجاري');
-    return;
-  }
   if (!ROUTES_CONFIG[routeName] && routeName !== 'not-found') {
     log(`⚠️ مسار غير معروف "${routeName}"، توجيه إلى 404`);
     return navigateTo('not-found', {}, { replace: true });
   }
-  
+
   const route = { ...(ROUTES_CONFIG[routeName] || ROUTES_CONFIG['not-found']), name: routeName };
   const user = getCurrentUser();
-  
+
   if (!checkAccess(route, user)) {
     if (route.requiresAuth && !user) {
       sessionStorage.setItem('biologist_intended_route', JSON.stringify({ name: routeName, params }));
@@ -771,37 +897,44 @@ export async function navigateTo(routeName, params = {}, options = {}) {
     if (route.requiresAdmin) return navigateTo('home', {}, { replace: true });
     return;
   }
-  
+
+  if (routerState.phase === 'committing') {
+    routerState.queued = { routeName, params, options };
+    return;
+  }
+
   const newPath = buildPath(routeName, params);
   const currentPath = window.location.pathname + window.location.search;
-  // عند الرجوع/التقدّم يكون الرابط قد تغيّر بالفعل، فنقارن بالصفحة المعروضة فعليًا
   const isSameView = routerState.currentRoute === routeName
     && JSON.stringify(routerState.currentParams) === JSON.stringify(params);
   const isSamePage = options.skipHistory ? isSameView : currentPath === newPath;
   if (isSamePage && !options.force) {
-    log('ℹ️ نفس الصفحة، تجاهل التنقل');
+    if (routerState.pending) cancelPendingNavigation();
+    else log('ℹ️ نفس الصفحة، تجاهل التنقل');
     return;
   }
 
-  // الانتقال للرئيسية يمرّ عبر السجل لقصّ كل ما تراكم فوقها
+  const pending = routerState.pending;
+  if (!options.force && pending && pending.routeName === routeName
+      && JSON.stringify(pending.params) === JSON.stringify(params)) {
+    return;
+  }
+
   if (routeName === 'home' && !options.skipHistory && goHomeViaHistory()) return;
-  
+
   routerState.navigationHistory.unshift({ route: routeName, params, timestamp: Date.now() });
   if (routerState.navigationHistory.length > 10) routerState.navigationHistory.pop();
-  
+
   await loadView(routeName, params, options);
 }
 
 // ==== 16. نظام الرجوع الذكي ====
-// كل صفحة تعيش فوق مدخلين في السجل (base ثم guard) والمستخدم يستقر دائمًا على الـ guard
-// ضغطة الرجوع تهبط على الـ base فنقرر: طبقة مفتوحة ← معالج الصفحة ← أعلى الصفحة ← الرئيسية ← الخروج
 
 const BACK_CONFIG = {
   scrollTopThreshold: 120,
   exitHintText: 'اضغط رجوع مرة أخرى للخروج من المنصة'
 };
 
-// الصفحات التي يرجع منها المستخدم لقائمتها بدل الرئيسية
 const BACK_PARENT_ROUTES = {
   'lesson-view': 'lessons',
   'exam-view': 'exams'
@@ -822,7 +955,6 @@ function pushGuard(idx, route, params) {
   history.pushState(makeEntry('guard', idx + 1, route, params), '', buildPath(route, params));
 }
 
-// ---- بناء السجل عند أول تحميل (رابط مباشر أو تحديث بلا حالة) ----
 function bootstrapHistory(route, params, path) {
   if (route === 'home') {
     history.replaceState(makeEntry('base', 0, 'home', params), '', path);
@@ -834,7 +966,6 @@ function bootstrapHistory(route, params, path) {
   pushGuard(1, route, params);
 }
 
-// ---- تحديث السجل بعد كل تحميل ناجح للصفحة ----
 function commitHistory(routeName, params, options) {
   const path = buildPath(routeName, params);
   let cur = readEntry();
@@ -844,13 +975,11 @@ function commitHistory(routeName, params, options) {
     return;
   }
 
-  // تحميل ناتج عن popstate: نكتفي بإعادة الاستقرار على guard
   if (options.skipHistory) {
     if (cur.kind === 'base') pushGuard(cur.idx, routeName, params);
     return;
   }
 
-  // لا نترك المستخدم على base أبدًا
   if (cur.kind === 'base') {
     pushGuard(cur.idx, cur.route, cur.params);
     cur = readEntry();
@@ -858,18 +987,15 @@ function commitHistory(routeName, params, options) {
 
   const sameView = cur.route === routeName && JSON.stringify(cur.params) === JSON.stringify(params);
 
-  // تحديث نفس الصفحة أو استبدالها (إعادة توجيه): نحافظ على العمق كما هو
   if (sameView || options.replace) {
     history.replaceState(makeEntry('guard', cur.idx, routeName, params), '', path);
     return;
   }
 
-  // تنقل أمامي: الـ guard الحالي يصبح base للصفحة الجديدة ونضيف guard فوقه
   history.replaceState(makeEntry('base', cur.idx, routeName, params), '', path);
   pushGuard(cur.idx, routeName, params);
 }
 
-// ---- الذهاب للرئيسية بقفزة واحدة تقصّ كل ما تراكم ----
 function goHomeViaHistory() {
   const cur = readEntry();
   if (!cur || cur.idx <= 0) return false;
@@ -880,14 +1006,12 @@ function goHomeViaHistory() {
   return true;
 }
 
-// ---- معالجات الرجوع التي تسجلها الصفحات ----
 function registerBackHandler(fn) {
   if (typeof fn !== 'function') return () => {};
   backState.handlers.push(fn);
   return () => { backState.handlers = backState.handlers.filter(h => h !== fn); };
 }
 
-// ---- إغلاق أعلى طبقة مفتوحة إن وُجدت ----
 function closeTopOverlay() {
   if (document.querySelector('.modals-dialog:not(.modals-dialog--hiding), .modals-bottomsheet--visible, .modals-imgpreview--visible')
       && window.modals?.closeAll) {
@@ -915,7 +1039,6 @@ function closeTopOverlay() {
   return false;
 }
 
-// ---- العودة إلى وضع الاستقرار على الصفحة المعروضة فعليًا ----
 function rearm(base) {
   const route = routerState.currentRoute || 'home';
   const params = routerState.currentParams || { path: {}, query: {} };
@@ -925,7 +1048,6 @@ function rearm(base) {
 
 function exitPlatform() {
   history.back();
-  // إن لم يتحرك المتصفح (لا مدخل سابق) نلمّح بأن الضغطة التالية تخرج
   setTimeout(() => {
     const cur = readEntry();
     if (cur && cur.kind === 'base' && document.visibilityState === 'visible') {
@@ -948,7 +1070,6 @@ function handleSmartBack(base) {
     return rearm(base);
   }
 
-  // صفحة تفاصيل (درس/امتحان): الرجوع يعيدنا لقائمتها أولًا ثم الضغطة التالية للرئيسية
   const parentRoute = BACK_PARENT_ROUTES[routerState.currentRoute];
   if (parentRoute) {
     navigateTo(parentRoute, { path: {}, query: {} }, { replace: true, force: true });
@@ -968,7 +1089,6 @@ function handlePopState(event) {
   const entry = event.state && event.state.bio ? event.state : null;
   log('↩️ popstate', entry);
 
-  // مدخل لا يخصنا (رابط خارجي أو hash): نبني السجل من جديد
   if (!entry) {
     const match = matchRoute(window.location.pathname);
     if (match) navigateTo(match.route.name, paramsFromLocation(match), { replace: true, skipHistory: true, force: true });
@@ -976,26 +1096,22 @@ function handlePopState(event) {
     return;
   }
 
-  // وصلنا للرئيسية بعد قفزة الرجوع
   if (backState.goingHome) {
     backState.goingHome = false;
     navigateTo('home', { path: {}, query: {} }, { replace: true, skipHistory: true, force: true });
     return;
   }
 
-  // ضغطة رجوع حقيقية
   if (entry.kind === 'base') {
     handleSmartBack(entry);
     return;
   }
 
-  // مدخل guard (تقدّم يدوي أو قفز في السجل)
   const sameView = routerState.currentRoute === entry.route
     && JSON.stringify(routerState.currentParams) === JSON.stringify(entry.params);
   if (!sameView) navigateTo(entry.route, entry.params || {}, { replace: true, skipHistory: true, force: true });
 }
 
-// المعامل detail مباشرة (من EventBus) وليس DOM event
 function handleUserStateChange(detail) {
   const { action } = detail || {};
   log(`👤 تغير حالة المستخدم: ${action}`);
@@ -1021,7 +1137,6 @@ function isModifiedClick(e) {
 function handleDocumentClick(e) {
   let target = e.target.closest('[data-nav-target]');
   if (target && !target.hasAttribute('disabled')) {
-    // Ctrl/⌘/Shift + نقر على رابط حقيقي = فتح في تبويب جديد (سلوك المتصفح)
     if (target.tagName === 'A' && target.getAttribute('href') && isModifiedClick(e)) return;
     e.preventDefault();
     const routeName = target.getAttribute('data-nav-target');
@@ -1054,36 +1169,74 @@ function handleDocumentClick(e) {
   }
 }
 
-
-// ==== 17. التحميل المسبق ====
-function prefetchAsset(url) {
-  if (!url) return;
-  const resolved = resolveUrl(url);
-  if (routerState.prefetchedAssets.has(resolved)) return;
-  routerState.prefetchedAssets.add(resolved);
-  const link = document.createElement('link');
-  link.rel = 'prefetch';
-  link.href = resolved;
-  document.head.appendChild(link);
+// ==== 17. التحميل المسبق الذكي ====
+function canWarmRoutes() {
+  const conn = navigator.connection;
+  if (!conn) return true;
+  if (conn.saveData) return false;
+  return !/(^|-)2g$/.test(conn.effectiveType || '');
 }
 
+async function warmRoute(routeName, { force = false } = {}) {
+  const route = ROUTES_CONFIG[routeName];
+  if (!route) return;
+  if (!force && routerState.warmedRoutes.has(routeName)) return;
+  if (!force && !checkAccess({ ...route, name: routeName }, getCurrentUser())) return;
 
-function prefetchInternalLinks(container) {
-  const links = container.querySelectorAll('[data-nav-target]');
-  links.forEach(link => {
-    const routeName = link.getAttribute('data-nav-target');
-    const route = ROUTES_CONFIG[routeName];
-    if (route && route.prefetch) {
-      if (route.file && !routerState.htmlCache.has(resolveUrl(route.file))) {
-        const controller = new AbortController();
-routerState.prefetchControllers.push(controller);
-fetch(resolveUrl(route.file), { cache: 'force-cache', signal: controller.signal })
-  .catch(() => {});
-      }
-      if (route.css) prefetchAsset(route.css);
-      if (route.script) prefetchAsset(route.script);
+  routerState.warmedRoutes.add(routeName);
+  try {
+    await Promise.all([
+      ensureStyle(route.css, routeName, { silent: true }),
+      loadHTML(route.file),
+      route.script ? loadScript(route.script, 1) : Promise.resolve(null)
+    ]);
+  } catch (e) {
+    log(`⚠️ تعذّر التحضير المسبق لـ "${routeName}"`, e);
+  }
+}
+
+function handleNavIntent(e) {
+  if (!canWarmRoutes()) return;
+  const target = e.target && e.target.closest ? e.target.closest('[data-nav-target]') : null;
+  if (!target || target.hasAttribute('disabled')) return;
+  warmRoute(target.getAttribute('data-nav-target'));
+}
+
+function onIdle(fn) {
+  if (typeof requestIdleCallback === 'function') return requestIdleCallback(fn, { timeout: 3000 });
+  return setTimeout(fn, 1500);
+}
+
+function cancelIdle(handle) {
+  if (handle === null || handle === undefined) return;
+  if (typeof cancelIdleCallback === 'function') cancelIdleCallback(handle);
+  clearTimeout(handle);
+}
+
+function scheduleIdleWarm() {
+  if (!canWarmRoutes()) return;
+  cancelIdle(routerState.idleWarmHandle);
+
+  const step = () => {
+    routerState.idleWarmHandle = null;
+    if (routerState.phase !== 'idle') {
+      routerState.idleWarmHandle = onIdle(step);
+      return;
     }
-  });
+    const candidates = new Set();
+    document.querySelectorAll('[data-nav-target]').forEach((el) => {
+      const name = el.getAttribute('data-nav-target');
+      if (ROUTES_CONFIG[name]?.prefetch) candidates.add(name);
+    });
+    const next = [...candidates].find((name) => !routerState.warmedRoutes.has(name)
+      && checkAccess({ ...ROUTES_CONFIG[name], name }, getCurrentUser()));
+    if (!next) return;
+    warmRoute(next).finally(() => {
+      routerState.idleWarmHandle = onIdle(step);
+    });
+  };
+
+  routerState.idleWarmHandle = onIdle(step);
 }
 
 // ==== 18. دوال مساعدة خارجية ====
@@ -1127,15 +1280,27 @@ export function destroyRouter() {
   window.removeEventListener('popstate', handlePopState);
   EventBus.off('userStateChanged', handleUserStateChange);
   document.removeEventListener('click', handleDocumentClick);
-  if (routerState.prefetchControllers) {
-  routerState.prefetchControllers.forEach(controller => controller.abort());
-  routerState.prefetchControllers = [];
-}
+  document.removeEventListener('pointerover', handleNavIntent);
+  document.removeEventListener('touchstart', handleNavIntent);
+  document.removeEventListener('pointerdown', handleNavIntent);
+  cancelIdle(routerState.idleWarmHandle);
+  routerState.idleWarmHandle = null;
+  clearTimeout(routerState.progressTimer);
+  clearTimeout(routerState.progressCleanTimer);
+  routerState.progressEl?.remove();
+  routerState.progressEl = null;
+  routerState.styleLinks.forEach((entry) => entry.link.remove());
+  routerState.styleLinks.clear();
   routerState.initialized = false;
-  routerState.loadedStyles.clear();
+  routerState.phase = 'idle';
+  routerState.pending = null;
+  routerState.queued = null;
+  routerState.initPromise = null;
   routerState.htmlCache.clear();
+  routerState.htmlPending.clear();
   routerState.loadedModules.clear();
-  routerState.prefetchedAssets.clear();
+  routerState.modulePending.clear();
+  routerState.warmedRoutes.clear();
   routerState.currentStylePath = null;
   routerState.currentRoute = null;
   routerState.currentParams = { path: {}, query: {} };
@@ -1149,16 +1314,44 @@ export async function initializeRouter() {
     log('⚠️ Router سبق تهيئته');
     return true;
   }
-  
+
   logGroup('🚀 Router v5.0.0: بدء التهيئة...', () => {
     log('بيئة التطوير:', routerState.debugMode ? 'نشطة' : 'غير نشطة');
   });
-  
+
   try {
     window.addEventListener('popstate', handlePopState);
     EventBus.on('userStateChanged', handleUserStateChange);
     document.addEventListener('click', handleDocumentClick);
-    
+    document.addEventListener('pointerover', handleNavIntent, { passive: true });
+    document.addEventListener('touchstart', handleNavIntent, { passive: true });
+    document.addEventListener('pointerdown', handleNavIntent, { passive: true });
+
+window.router = {
+      navigateTo,
+      getCurrentRoute,
+      getCurrentPage,
+      redirectAfterLogin,
+      openProfile,
+      goBack: () => history.back(),
+      goForward: () => history.forward(),
+      refresh: () => {
+        if (routerState.currentRoute) {
+          return navigateTo(routerState.currentRoute, routerState.currentParams, { replace: true, force: true });
+        }
+      },
+      getHistory: () => [...routerState.navigationHistory],
+      clearCache: () => {
+        routerState.htmlCache.clear();
+        routerState.warmedRoutes.clear();
+        log('🧹 Cache cleared');
+      },
+      destroy: destroyRouter,
+      preloadRoute: (routeName) => warmRoute(routeName, { force: true }),
+      registerCleanup: registerCleanup,
+      registerBackHandler
+    };
+
     const user = getCurrentUser();
     const intended = sessionStorage.getItem('biologist_intended_route');
     let currentMatch = matchRoute(window.location.pathname);
@@ -1170,7 +1363,6 @@ export async function initializeRouter() {
     return;
   }
 }
-    // المسار المخزن يُحمَّل فقط إن لم يتطلب تسجيل دخول، والمحمي يُحال إلى شاشة الدخول
     let intendedRoute = null;
     if (intended) {
       try {
@@ -1187,70 +1379,20 @@ export async function initializeRouter() {
     }
     else {
       if (currentMatch?.route.requiresAuth && !user) {
-        sessionStorage.setItem('biologist_intended_route', JSON.stringify({ 
-          name: currentMatch.route.name, 
+        sessionStorage.setItem('biologist_intended_route', JSON.stringify({
+          name: currentMatch.route.name,
           params: paramsFromLocation(currentMatch)
         }));
         await loadView('login', {}, { replace: true });
-      } 
+      }
       else if (currentMatch?.route.redirectIfLoggedIn && user) {
         await loadView('home', {}, { replace: true });
-      } 
+      }
       else {
         await loadView('not-found', {}, { replace: true });
       }
     }
-    
-    
-window.router = {
-  navigateTo,
-  getCurrentRoute,
-  getCurrentPage,
-  redirectAfterLogin,
-  openProfile,
-  goBack: () => history.back(),
-  goForward: () => history.forward(),
-  refresh: () => {
-    if (routerState.currentRoute) {
-      loadView(routerState.currentRoute, routerState.currentParams, { replace: true, force: true });
-    }
-  },
-  getHistory: () => [...routerState.navigationHistory],
-  clearCache: () => {
-    routerState.htmlCache.clear();
-    routerState.loadedStyles.clear();
-    routerState.prefetchedAssets.clear();
-    routerState.currentStylePath = null;
-    log('🧹 Cache cleared');
-  },
-  destroy: destroyRouter,
-  preloadRoute: async (routeName) => {
-    const route = ROUTES_CONFIG[routeName];
-    if (!route) return;
-    if (route.css && !routerState.loadedStyles.has(resolveUrl(route.css))) {
-      await loadPageStyle(route.css, routeName).catch(e => log(e));
-    }
-    if (route.file && !routerState.htmlCache.has(resolveUrl(route.file))) {
-      try {
-        await fetch(resolveUrl(route.file), { cache: 'force-cache' });
-      } catch {}
-    }
-    if (route.script && !routerState.loadedModules.has(resolveUrl(route.script))) {
-      try {
-        let scriptUrl = resolveUrl(route.script);
-        if (routerState.debugMode) {
-          scriptUrl += (scriptUrl.includes('?') ? '&' : '?') + `t=${Date.now()}`;
-        }
-        await import(scriptUrl);
-      } catch (e) {
-        log('⚠️ فشل preload للـ script:', e);
-      }
-    }
-  },
-  registerCleanup: registerCleanup,
-  registerBackHandler
-};
-    
+
     routerState.initialized = true;
     EventBus.emit('routerInitialized', { timestamp: Date.now() });
     log('✅ Router v5.0.0 جاهز (Smart Merge)');

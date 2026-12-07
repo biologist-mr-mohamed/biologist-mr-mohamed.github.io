@@ -1,4 +1,4 @@
-<!-- الصفحة الرئيسية للمنصة - v5.0.0 -->
+<!-- index.html | الصفحة الرئيسية للمنصة | الإصدار 5.0.0 -->
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="بيولوجست">
   <meta name="format-detection" content="telephone=no">
-  
+
   <!-- ==== 2. SEO والروابط الأساسية ==== -->
   <link rel="canonical" href="https://biologist-platform.com">
   <meta property="og:title" content="منصة بيولوجست | العلم المبسط للجميع" />
@@ -28,33 +28,50 @@
   <meta name="twitter:title" content="منصة بيولوجست | الإصدار 5.0.0" />
   <meta name="twitter:description" content="تعلم الأحياء بتجربة رقمية فريدة." />
   <meta name="twitter:image" content="https://biologist-platform.com/assets/images/biologist2.png" />
-  
+
   <!-- ==== 3. سياسة أمان المحتوى ==== -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: blob:; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.gstatic.com https://apis.google.com 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; connect-src 'self' https: wss:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; object-src 'none'; base-uri 'self';">
-  
+
+  <!-- ==== استعادة المسار بعد تحويل 404.html (GitHub Pages) ==== -->
+  <script>
+    (function () {
+      try {
+        var target = sessionStorage.getItem('spa-redirect');
+        if (!target) return;
+        sessionStorage.removeItem('spa-redirect');
+        if (target.charAt(0) === '/' && target.charAt(1) !== '/' && target !== '/') {
+          history.replaceState(null, '', target);
+        }
+      } catch (error) {
+        // التخزين غير متاح: نكمل من الصفحة الرئيسية
+      }
+    })();
+  </script>
+
   <title>منصة بيولوجست | الإصدار 5.0.0 - العلم المبسط للجميع</title>
-  
+
   <!-- ==== 4. الاتصالات المسبقة ==== -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="preconnect" href="https://www.gstatic.com">
-  
+
   <!-- ==== 5. الخطوط والمكتبات الخارجية ==== -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" crossorigin="anonymous">
-  
+
   <!-- ==== 6. الأنماط الأساسية ==== -->
   <link rel="stylesheet" href="/css/variables.css" />
   <link rel="stylesheet" href="/css/main.css" />
   <link rel="stylesheet" href="/css/layout.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <link rel="stylesheet" href="/css/animations.css" />
-  <link rel="stylesheet" href="/css/notifications.css" />
-  
+  <link rel="stylesheet" href="/views/notifications/notifications.css" />
+
   <!-- ==== 7. أنماط المكونات الهيكلية ==== -->
   <link rel="stylesheet" href="/css/layout/preloader.css" />
+  <link rel="stylesheet" href="/css/layout/bio-life.css" />
   <link rel="stylesheet" href="/css/layout/drawer.css" />
   <link rel="stylesheet" href="/css/layout/navbar.css" />
   <link rel="stylesheet" href="/css/layout/modals.css" />
@@ -67,7 +84,7 @@
   <link rel="stylesheet" href="/css/themes/theme-green.css" disabled />
   <link rel="stylesheet" href="/css/themes/theme-purple.css" disabled />
   <link rel="stylesheet" href="/css/themes/theme-orange.css" disabled />
-  
+
   <!-- ==== 9. إعدادات PWA والأيقونات ==== -->
   <link rel="icon" href="/assets/images/biologist1.svg" type="image/svg+xml" />
   <link rel="icon" href="/assets/images/biologist1.png" type="image/png" sizes="512x512" />
@@ -77,6 +94,9 @@
 
   <!-- ==== 10. حركة لوجو شاشة التحميل ==== -->
   <script type="module" src="/js/ui/preloader-logo.js"></script>
+
+  <!-- ==== 10.1 كائنات شاشة التحميل والخلفية الحيوية ==== -->
+  <script type="module" src="/js/ui/bio-life.js"></script>
 </head>
 <body data-theme="light" data-auth="guest" data-role="">
 
@@ -86,20 +106,14 @@
       ⚠️ هذا التطبيق يعتمد بشكل كامل على JavaScript. يرجى تفعيل JavaScript من إعدادات المتصفح للاستمتاع بالتجربة الكاملة.
     </div>
   </noscript>
-  
+
   <!-- ==== 12. الخلفية الحركية ==== -->
   <div class="animated-background" aria-hidden="true">
     <div class="animated-bubbles" aria-hidden="true"></div>
     <div class="gradient-overlay" aria-hidden="true"></div>
     <div class="floating-particles" aria-hidden="true"></div>
-    <div class="floating-icons" aria-hidden="true">
-      <span class="floating-icon floating-icon--dna" aria-hidden="true"></span>
-      <span class="floating-icon floating-icon--cell" aria-hidden="true"></span>
-      <span class="floating-icon floating-icon--molecule" aria-hidden="true"></span>
-      <span class="floating-icon floating-icon--bacteria" aria-hidden="true"></span>
-    </div>
   </div>
-  
+
   <!-- ==== 13. شاشة التحميل ==== -->
   <div id="app-preloader" class="preloader" data-preloader-state="loading" data-pl-stage="intro" data-component="preloader" role="region" aria-label="جاري تحميل التطبيق" aria-busy="true">
     <div class="pl-ambient" aria-hidden="true">
@@ -137,7 +151,7 @@
 
     <span class="pl-foot" dir="ltr" aria-hidden="true">v5.0.0</span>
   </div>
-  
+
   <!-- ==== 14. الشريط العلوي ==== -->
   <header class="navbar-top" id="navbar-top" role="banner">
     <div class="container">
@@ -200,19 +214,19 @@
               <div id="search-results" class="search-results" role="listbox" aria-label="نتائج البحث"></div>
             </div>
           </div>
-          
+
           <button type="button" class="theme-toggle" data-action="toggle-theme" aria-label="تبديل الوضع الليلي والنهاري" aria-pressed="false">
             <i class="fas fa-sun theme-icon light-icon" aria-hidden="true"></i>
             <i class="fas fa-moon theme-icon dark-icon" aria-hidden="true"></i>
           </button>
-          
+
           <div class="notification-bell">
-            <button type="button" id="notification-btn" class="notification-btn" aria-label="الإشعارات (0 جديد)" title="الإشعارات" aria-haspopup="true" aria-expanded="false" data-action="toggle-notifications" aria-controls="notifications-panel">
+            <button type="button" id="notification-btn" class="notification-btn" aria-label="الإشعارات" title="الإشعارات" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifications-panel">
               <i class="fas fa-bell" aria-hidden="true"></i>
-              <span class="notification-badge" id="notification-badge" data-count="0" aria-live="polite" aria-atomic="true" style="display: none;">0</span>
+              <span class="notification-badge" id="notification-badge" data-count="0" hidden>0</span>
             </button>
           </div>
-          
+
           <div class="navbar-auth" id="navbar-auth">
             <a href="/login" class="btn btn-outline btn-sm" data-nav-target="login">تسجيل الدخول</a>
             <a href="/register" class="btn btn-primary btn-sm" data-nav-target="register">إنشاء حساب</a>
@@ -227,7 +241,7 @@
       </div>
     </div>
   </header>
-  
+
   <!-- ==== 15. شريط التنقل السفلي ==== -->
   <nav class="bottom-navigation" id="bottom-navigation" role="navigation" aria-label="شريط التنقل الرئيسي">
     <ul class="bottom-nav-items">
@@ -257,7 +271,7 @@
       </li>
     </ul>
   </nav>
-  
+
   <!-- ==== 16. حاوية المحتوى الرئيسي ==== -->
   <main id="main-content" role="main">
     <div id="app-router-view" class="router-view" data-route="home" aria-live="polite">
@@ -269,7 +283,7 @@
       </div>
     </div>
   </main>
-  
+
   <!-- ==== 17. تذييل الصفحة ==== -->
   <footer class="main-footer" role="contentinfo">
     <div class="container">
@@ -313,7 +327,7 @@
       </div>
     </div>
   </footer>
-  
+
   <!-- ==== 18. القائمة الجانبية ==== -->
   <div class="sidebar-overlay" id="sidebar-overlay" tabindex="-1" aria-hidden="true" data-action="close-sidebar"></div>
   <aside class="sidebar" id="sidebar" role="dialog" aria-modal="true" aria-label="القائمة الجانبية" aria-hidden="true" data-component="sidebar" inert>
@@ -432,53 +446,44 @@
       <div class="sidebar-version"><span>الإصدار 5.0.0</span></div>
     </div>
   </aside>
-  
-  <!-- ==== 19. لوحة الإشعارات ==== -->
-  <div class="notifications-panel" id="notifications-panel" aria-hidden="true" data-component="notifications-panel" role="dialog" aria-label="لوحة الإشعارات" aria-labelledby="notifications-title">
+
+  <!-- ==== 19. لوحة الإشعارات السريعة ==== -->
+  <div class="notifications-panel" id="notifications-panel" aria-hidden="true" data-component="notifications-panel" role="dialog" aria-labelledby="notifications-title">
     <div class="notifications-header">
-      <h3 id="notifications-title">الإشعارات</h3>
-      <button type="button" class="clear-notifications" id="clear-notifications-btn" aria-label="مسح جميع الإشعارات" data-action="clear-notifications"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>
-    </div>
-    <div class="notifications-tabs">
-      <button type="button" class="notif-tab active" data-notif-tab="all" aria-selected="true">الكل</button>
-      <button type="button" class="notif-tab" data-notif-tab="general" aria-selected="false">عامة</button>
-      <button type="button" class="notif-tab moderator-only-tab" data-notif-tab="supervisors" aria-selected="false" style="display: none;">المشرفين</button>
-      <button type="button" class="notif-tab teacher-only-tab" data-notif-tab="teachers" aria-selected="false" style="display: none;">المعلمين</button>
-    </div>
-    <div class="notifications-content" id="notifications-content">
-      <div class="notifications-empty">
-        <div class="empty-icon"><i class="fas fa-bell" aria-hidden="true"></i></div>
-        <h4>لا توجد إشعارات جديدة</h4>
-        <p>سيتم عرض الإشعارات هنا فور وصولها</p>
+      <div class="notifications-header__title">
+        <h2 id="notifications-title">الإشعارات</h2>
+        <span class="notifications-count" id="notifications-count" hidden></span>
       </div>
-      <div class="notifications-loading" style="display: none;">
-        <div class="bio-loader bio-loader--auto" role="status" aria-label="جاري تحميل الإشعارات" style="--bio-size:44px"></div>
-        <p>جاري تحميل الإشعارات...</p>
+      <div class="notifications-header__actions">
+        <button type="button" class="notifications-icon-btn" id="notifications-mark-all-read" aria-label="تعليم الكل كمقروء" title="تعليم الكل كمقروء" disabled><i class="fas fa-check-double" aria-hidden="true"></i></button>
+        <button type="button" class="notifications-icon-btn notifications-close-btn" id="notifications-close-btn" aria-label="إغلاق الإشعارات" title="إغلاق"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
     </div>
+    <div class="notifications-content" id="notifications-content"></div>
     <div class="notifications-footer">
-      <button type="button" class="view-all-notifications" data-nav-target="notifications"><i class="fas fa-arrow-left" aria-hidden="true"></i> عرض جميع الإشعارات</button>
+      <button type="button" class="view-all-notifications" data-nav-target="notifications">عرض جميع الإشعارات <i class="fas fa-arrow-left" aria-hidden="true"></i></button>
     </div>
   </div>
-  
+
   <!-- ==== 20. شخصية التوجيه ==== -->
   <div id="directing-character" class="directing-character" style="display: none;" data-component="directing-character">
-    <div class="character-sprite"></div>
-    <div class="character-message">
+    <div class="character-sprite" aria-hidden="true"></div>
+    <div class="character-message" role="status" aria-live="polite" aria-atomic="true">
+      <div class="message-arrow"></div>
       <span class="message-text"></span>
       <button type="button" class="close-message" aria-label="إغلاق الرسالة"><i class="fas fa-times" aria-hidden="true"></i></button>
     </div>
   </div>
-  
+
   <!-- ==== 21. حاوية التوست ==== -->
   <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
-  
+
   <!-- ==== 22. حاوية النوافذ ==== -->
   <div id="modal-container" class="modal-container" data-component="modal"></div>
-  
+
   <!-- ==== 23. مكتبة الرسوم البيانية ==== -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js" crossorigin="anonymous"></script>
-  
+
   <!-- ==== 24. نقطة الدخول ==== -->
   <script type="module" src="/js/main.js"></script>
 </body>

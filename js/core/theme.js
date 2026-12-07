@@ -1,68 +1,113 @@
-/* إدارة الثيم الليلي والملوّن ومزامنته - v5.0.0 */
+/* js/core/theme.js | إدارة الثيم الليلي والملوّن ومزامنته | الإصدار 5.0.0 */
 
 // ==== 1. الاستيراد ====
 import { EventBus } from './event-bus.js';
-import { getCurrentUser } from './session.js';
+import { getCurrentUser, updateSessionUser } from './session.js';
 
 // ==== 2. الثوابت العامة ====
-export const THEME_CONSTANTS = {
+export const THEME_CONSTANTS = Object.freeze({
   LIGHT: 'light',
   DARK: 'dark',
   SYSTEM: 'system',
   STORAGE_KEY: 'biologist_theme',
   COLOR_STORAGE_KEY: 'biologist_color_theme',
   PREFERS_DARK_MEDIA: '(prefers-color-scheme: dark)',
-  AVAILABLE_COLORS: ['blue', 'pink', 'green', 'purple', 'orange'],
+  AVAILABLE_COLORS: Object.freeze(['blue', 'pink', 'green', 'purple', 'orange']),
   DEFAULT_COLOR: 'blue',
-  TRANSITION_DURATION: 300
-};
+  TRANSITION_DURATION: 300,
+  SYNC_DELAY: 600,
+  COLOR_LOAD_TIMEOUT: 3000
+});
 
 // ==== 3. حالة النظام ====
 let $themeState = {
   current: 'light',
   currentColor: 'blue',
+  lastAppliedColor: null,
   isInitialized: false,
   isSystem: false,
   isReducedMotion: false,
   listeners: [],
   colorListeners: [],
   transitionTimeout: null,
+  systemMedia: null,
   systemListener: null,
   pendingTheme: null,
   pendingColor: null,
+  syncTimer: null,
   syncListenerAttached: false,
+  userStateHandler: null,
   transitionOverlay: null,
   motionMedia: null,
+  uiObserver: null,
+  uiRaf: 0,
+  storageHandler: null,
+  visibilityHandler: null,
   guestThemeChosen: false,
   guestColorChosen: false
 };
 
-// ==== 4. دوال النظام الأساسية ====
+// ==== 4. تخزين آمن ====
+function storageGet(key) {
+  try { return localStorage.getItem(key); } catch (_e) { return null; }
+}
+
+function storageSet(key, value) {
+  try { localStorage.setItem(key, value); return true; } catch (_e) { return false; }
+}
+
+// ==== 4.1 تطبيق مبكر عند تحميل الملف: يقرأ آخر اختيار محفوظ ويطبّقه فورًا قبل التهيئة الكاملة ====
+// ==== الهدف: ألا يبدأ النظام بقيم افتراضية (فاتح/أزرق) ثم يقفز إلى المحفوظ ====
+function applySavedThemeEarly() {
+  try {
+    const saved = storageGet(THEME_CONSTANTS.STORAGE_KEY);
+    const savedColor = storageGet(THEME_CONSTANTS.COLOR_STORAGE_KEY);
+
+    let theme = THEME_CONSTANTS.LIGHT;
+    if (saved === THEME_CONSTANTS.DARK || saved === THEME_CONSTANTS.LIGHT) {
+      theme = saved;
+    } else if (window.matchMedia?.(THEME_CONSTANTS.PREFERS_DARK_MEDIA).matches) {
+      theme = THEME_CONSTANTS.DARK;
+    }
+    const color = THEME_CONSTANTS.AVAILABLE_COLORS.includes(savedColor) ? savedColor : THEME_CONSTANTS.DEFAULT_COLOR;
+
+    $themeState.current = theme;
+    $themeState.currentColor = color;
+
+    document.documentElement.setAttribute('data-theme', theme);
+    if (document.body) {
+      document.body.setAttribute('data-theme', theme);
+      applyColorThemeToDOM();
+    }
+  } catch (_e) { }
+}
+
+// ==== 5. دوال النظام الأساسية ====
 
 export function initializeTheme() {
   if ($themeState.isInitialized) {
-    console.log('🎨 نظام الثيم تم تهيئته مسبقاً');
     return { theme: $themeState.current, colorTheme: $themeState.currentColor };
   }
 
-  console.log('🎨 تهيئة نظام الثيم المركزي (مع دعم الألوان والتبديل التدريجي)...');
+  console.log('🎨 تهيئة نظام الثيم المركزي...');
 
   try {
-    const motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
-    $themeState.isReducedMotion = motionMedia.matches;
-    motionMedia.addEventListener('change', handleMotionPreferenceChange);
-    $themeState.motionMedia = motionMedia;
-
-    const savedTheme = localStorage.getItem(THEME_CONSTANTS.STORAGE_KEY);
-    if (savedTheme === THEME_CONSTANTS.SYSTEM) {
-      enableSystemTheme(false);
-    } else if (savedTheme === THEME_CONSTANTS.DARK || savedTheme === THEME_CONSTANTS.LIGHT) {
-      setTheme(savedTheme, false);
-    } else {
-      enableSystemTheme(true);
+    if (!$themeState.motionMedia) {
+      const motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
+      $themeState.isReducedMotion = motionMedia.matches;
+      motionMedia.addEventListener('change', handleMotionPreferenceChange);
+      $themeState.motionMedia = motionMedia;
     }
 
-    const savedColor = localStorage.getItem(THEME_CONSTANTS.COLOR_STORAGE_KEY);
+    const savedTheme = storageGet(THEME_CONSTANTS.STORAGE_KEY);
+    if (savedTheme === THEME_CONSTANTS.DARK || savedTheme === THEME_CONSTANTS.LIGHT) {
+      setTheme(savedTheme, false);
+    } else {
+      // ==== الافتراضي (ولـ 'system' المحفوظ): تتبّع الجهاز بدون اعتباره اختيارًا من الزائر ====
+      enableSystemTheme(false);
+    }
+
+    const savedColor = storageGet(THEME_CONSTANTS.COLOR_STORAGE_KEY);
     if (savedColor && THEME_CONSTANTS.AVAILABLE_COLORS.includes(savedColor)) {
       setColorTheme(savedColor, false);
     } else {
@@ -80,120 +125,169 @@ export function initializeTheme() {
     }
 
     exposeGlobalFunctions();
-
     attachSyncListener();
+    attachStorageListener();
+    attachUiObserver();
 
     document.dispatchEvent(new CustomEvent('themeSystemInitialized', {
-      detail: { theme: $themeState.current, colorTheme: $themeState.currentColor }
+      detail: { theme: $themeState.current, colorTheme: $themeState.currentColor, isSystem: $themeState.isSystem }
     }));
 
-    console.log(`✅ نظام الثيم تم تهيئته بنجاح: ${$themeState.current} / ${$themeState.currentColor}`);
+    console.log(`✅ نظام الثيم جاهز: ${$themeState.current} / ${$themeState.currentColor}`);
     return { theme: $themeState.current, colorTheme: $themeState.currentColor };
 
   } catch (error) {
     console.error('❌ فشل تهيئة نظام الثيم:', error);
     $themeState.current = THEME_CONSTANTS.LIGHT;
     $themeState.currentColor = THEME_CONSTANTS.DEFAULT_COLOR;
-    applyThemeToDOM();
+    try { applyThemeToDOM(); applyColorThemeToDOM(); } catch (_e) { }
+    $themeState.isInitialized = true;
     exposeGlobalFunctions();
     attachSyncListener();
     return { theme: THEME_CONSTANTS.LIGHT, colorTheme: THEME_CONSTANTS.DEFAULT_COLOR };
   }
 }
 
-// ==== 5. ربط مستمع تسجيل الدخول ====
+// ==== 6. ربط المستمعات (تسجيل الدخول / التبويبات / الرؤية) ====
 function attachSyncListener() {
   if ($themeState.syncListenerAttached) return;
   $themeState.syncListenerAttached = true;
 
-  EventBus.on('userStateChanged', async (detail) => {
-    if (detail.action === 'login' && detail.user) {
+  $themeState.userStateHandler = async (detail) => {
+    if (detail?.action === 'login' && detail.user) {
       await flushPendingSync();
     }
-  });
-
+  };
+  EventBus.on('userStateChanged', $themeState.userStateHandler);
 }
 
-// ==== 6. تنفيذ المزامنة المعلقة ====
+function attachStorageListener() {
+  if ($themeState.storageHandler) return;
+
+  // ==== مزامنة بين تبويبات المتصفح ====
+  $themeState.storageHandler = (e) => {
+    if (e.storageArea !== localStorage || e.newValue === null) return;
+
+    if (e.key === THEME_CONSTANTS.STORAGE_KEY) {
+      if (e.newValue === THEME_CONSTANTS.SYSTEM) {
+        enableSystemTheme(false);
+      } else if (e.newValue === THEME_CONSTANTS.LIGHT || e.newValue === THEME_CONSTANTS.DARK) {
+        disableSystemTheme();
+        setTheme(e.newValue, false);
+      }
+    } else if (e.key === THEME_CONSTANTS.COLOR_STORAGE_KEY) {
+      if (THEME_CONSTANTS.AVAILABLE_COLORS.includes(e.newValue)) setColorTheme(e.newValue, false);
+    }
+  };
+  window.addEventListener('storage', $themeState.storageHandler);
+
+  // ==== إرسال أي مزامنة معلقة عند إخفاء الصفحة ====
+  $themeState.visibilityHandler = () => {
+    if (document.visibilityState === 'hidden') flushPendingSync().catch(() => {});
+  };
+  document.addEventListener('visibilitychange', $themeState.visibilityHandler);
+}
+
+// ==== 7. إبقاء أزرار الواجهة المنشأة لاحقًا متزامنة ====
+function attachUiObserver() {
+  if ($themeState.uiObserver || typeof MutationObserver === 'undefined' || !document.body) return;
+
+  $themeState.uiObserver = new MutationObserver(() => {
+    if ($themeState.uiRaf) return;
+    $themeState.uiRaf = requestAnimationFrame(() => {
+      $themeState.uiRaf = 0;
+      updateThemeToggleButtons();
+      updateThemeIcons();
+    });
+  });
+  // ==== childList فقط: تعديل السمات لا يعيد تشغيل المراقب ====
+  $themeState.uiObserver.observe(document.body, { childList: true, subtree: true });
+}
+
+// ==== 8. المزامنة مع الحساب ====
 async function flushPendingSync() {
+  clearTimeout($themeState.syncTimer);
+  $themeState.syncTimer = null;
+
   const user = getCurrentUser();
   if (!user || !user.id) return;
 
-  let themeToSync = null;
-  let colorToSync = null;
-
-  if ($themeState.pendingTheme !== null) {
-    themeToSync = $themeState.pendingTheme;
-    $themeState.pendingTheme = null;
-  }
-  if ($themeState.pendingColor !== null) {
-    colorToSync = $themeState.pendingColor;
-    $themeState.pendingColor = null;
-  }
-
+  const themeToSync = $themeState.pendingTheme;
+  const colorToSync = $themeState.pendingColor;
   if (themeToSync === null && colorToSync === null) return;
 
-  let updated = false;
+  $themeState.pendingTheme = null;
+  $themeState.pendingColor = null;
+
+  const preferences = {};
+  if (themeToSync !== null) preferences.preferred_theme = themeToSync;
+  if (colorToSync !== null) preferences.preferred_color_theme = colorToSync;
+
   try {
-    if (themeToSync !== null) {
-      await syncThemeWithUser(themeToSync);
-      updated = true;
-    }
-    if (colorToSync !== null) {
-      await syncColorThemeWithUser(colorToSync);
-      updated = true;
-    }
-    if (updated) {
-      console.log(`✅ تمت مزامنة الثيمات المعلقة مع المستخدم ${user.id}`);
-    }
+    const { updateUserPreferences } = await import('../core/api.js');
+    await updateUserPreferences(user.id, preferences);
+
+    // ==== تحديث الجلسة المحفوظة نفسها: getCurrentUser يعيد نسخة، فتعديلها لا يبقى ====
+    // ==== وإلا بقيت القيم القديمة في الجلسة وأُعيد تطبيقها في الزيارة التالية ====
+    try { await updateSessionUser(preferences); } catch (_e) { }
   } catch (error) {
-    console.warn('⚠️ فشل مزامنة الثيمات المعلقة بعد تسجيل الدخول:', error);
+    console.warn('⚠️ فشل مزامنة الثيم مع الحساب، ستُعاد المحاولة لاحقًا:', error);
+    // ==== إعادة القيم المعلقة ما لم يُختر غيرها أثناء المحاولة ====
+    if ($themeState.pendingTheme === null && themeToSync !== null) $themeState.pendingTheme = themeToSync;
+    if ($themeState.pendingColor === null && colorToSync !== null) $themeState.pendingColor = colorToSync;
   }
 }
 
-// ==== 7. جدولة المزامنة ====
 function scheduleSyncWithUser(theme, color) {
-  if (!getCurrentUser()?.id) {
-    if (theme !== undefined && theme !== null) $themeState.guestThemeChosen = true;
-    if (color !== undefined && color !== null) $themeState.guestColorChosen = true;
-  }
+  const loggedIn = Boolean(getCurrentUser()?.id);
+
   if (theme !== undefined && theme !== null) {
     $themeState.pendingTheme = theme;
+    if (!loggedIn) $themeState.guestThemeChosen = true;
   }
   if (color !== undefined && color !== null) {
     $themeState.pendingColor = color;
+    if (!loggedIn) $themeState.guestColorChosen = true;
   }
 
-  if (getCurrentUser() && getCurrentUser().id) {
-    flushPendingSync().catch(err => console.warn('⚠️ فشل المزامنة الفورية:', err));
-  }
+  if (!loggedIn) return;
+
+  // ==== تأخير بسيط يجمع النقرات المتتابعة في طلب واحد ====
+  clearTimeout($themeState.syncTimer);
+  $themeState.syncTimer = setTimeout(() => {
+    flushPendingSync().catch(err => console.warn('⚠️ فشل المزامنة:', err));
+  }, THEME_CONSTANTS.SYNC_DELAY);
 }
 
+// ==== 9. تغيير الوضع والألوان ====
 export function setTheme(theme, saveToStorage = true) {
   if (theme !== THEME_CONSTANTS.LIGHT && theme !== THEME_CONSTANTS.DARK) {
     console.warn(`⚠️ ثيم غير صالح: ${theme}, استخدام الوضع الافتراضي`);
     theme = THEME_CONSTANTS.LIGHT;
   }
 
-  if (theme === $themeState.current) return theme;
-
   if ($themeState.isSystem && saveToStorage) {
     disableSystemTheme();
+  }
+
+  if (saveToStorage) {
+    storageSet(THEME_CONSTANTS.STORAGE_KEY, theme);
+    scheduleSyncWithUser(theme, undefined);
+  }
+
+  if (theme === $themeState.current) {
+    if (saveToStorage) updateThemeToggleButtons();
+    return theme;
   }
 
   const oldTheme = $themeState.current;
   $themeState.current = theme;
 
-  if (saveToStorage) {
-    localStorage.setItem(THEME_CONSTANTS.STORAGE_KEY, theme);
-    scheduleSyncWithUser(theme, undefined);
-  }
-
   applyThemeToDOM();
   notifyThemeChange(oldTheme, theme);
 
   if (window.$appState) window.$appState.theme = theme;
-  
+
   console.log(`🎨 تغيير الثيم: ${oldTheme} → ${theme}`);
   return theme;
 }
@@ -204,22 +298,22 @@ export function setColorTheme(color, saveToStorage = true) {
     color = THEME_CONSTANTS.DEFAULT_COLOR;
   }
 
+  // ==== الحفظ قبل الخروج المبكر: اختيار اللون الحالي صراحةً يُحفظ أيضًا ====
+  if (saveToStorage) {
+    storageSet(THEME_CONSTANTS.COLOR_STORAGE_KEY, color);
+    scheduleSyncWithUser(undefined, color);
+  }
+
   if (color === $themeState.currentColor) return color;
 
   const oldColor = $themeState.currentColor;
   $themeState.currentColor = color;
 
-  if (saveToStorage) {
-    localStorage.setItem(THEME_CONSTANTS.COLOR_STORAGE_KEY, color);
-    scheduleSyncWithUser(undefined, color);
-  }
-
   applyColorThemeWithTransition(oldColor, color);
-
   notifyColorThemeChange(oldColor, color);
 
   if (window.$appState) window.$appState.colorTheme = color;
-  
+
   console.log(`🎨 تغيير الثيم الملون: ${oldColor} → ${color}`);
   return color;
 }
@@ -258,45 +352,30 @@ function applyColorThemeWithTransition(oldColor, newColor) {
   });
 }
 
-async function syncThemeWithUser(theme) {
-  if (getCurrentUser() && getCurrentUser().id) {
-    try {
-      const { updateUserPreferences } = await import('../core/api.js');
-      await updateUserPreferences(getCurrentUser().id, { preferred_theme: theme });
-      console.log(`✅ تم حفظ الثيم ${theme} في حساب المستخدم`);
-    } catch (error) {
-      console.warn('⚠️ فشل حفظ الثيم في قاعدة البيانات:', error);
-    }
-  }
-}
-
-async function syncColorThemeWithUser(color) {
-  if (getCurrentUser() && getCurrentUser().id) {
-    try {
-      const { updateUserPreferences } = await import('../core/api.js');
-      await updateUserPreferences(getCurrentUser().id, { preferred_color_theme: color });
-      console.log(`✅ تم حفظ الثيم الملون ${color} في حساب المستخدم`);
-    } catch (error) {
-      console.warn('⚠️ فشل حفظ الثيم الملون في قاعدة البيانات:', error);
-    }
-  }
-}
-
-// ==== 8. تطبيق تفضيلات الحساب ====
+// ==== 10. تطبيق تفضيلات الحساب ====
+// ==== الاختيار المحفوظ على هذا الجهاز له الأولوية، وتفضيلات الحساب تُطبَّق فقط إن لم يوجد اختيار محلي ====
 export function applyUserPreferences(user) {
   if (!user) return;
 
+  const hasLocalColor = storageGet(THEME_CONSTANTS.COLOR_STORAGE_KEY) !== null;
+  const hasLocalTheme = storageGet(THEME_CONSTANTS.STORAGE_KEY) !== null;
+
   const color = user.preferred_color_theme;
-  if (color && !$themeState.guestColorChosen && THEME_CONSTANTS.AVAILABLE_COLORS.includes(color)) {
-    try { localStorage.setItem(THEME_CONSTANTS.COLOR_STORAGE_KEY, color); } catch (_) { }
+  if (color && !hasLocalColor && !$themeState.guestColorChosen && THEME_CONSTANTS.AVAILABLE_COLORS.includes(color)) {
+    storageSet(THEME_CONSTANTS.COLOR_STORAGE_KEY, color);
     setColorTheme(color, false);
   }
 
   const theme = user.preferred_theme;
-  if (!$themeState.isSystem && !$themeState.guestThemeChosen &&
-      (theme === THEME_CONSTANTS.LIGHT || theme === THEME_CONSTANTS.DARK)) {
-    try { localStorage.setItem(THEME_CONSTANTS.STORAGE_KEY, theme); } catch (_) { }
-    setTheme(theme, false);
+  if (!hasLocalTheme && !$themeState.guestThemeChosen) {
+    if (theme === THEME_CONSTANTS.SYSTEM) {
+      storageSet(THEME_CONSTANTS.STORAGE_KEY, THEME_CONSTANTS.SYSTEM);
+      enableSystemTheme(false);
+    } else if (theme === THEME_CONSTANTS.LIGHT || theme === THEME_CONSTANTS.DARK) {
+      disableSystemTheme();
+      storageSet(THEME_CONSTANTS.STORAGE_KEY, theme);
+      setTheme(theme, false);
+    }
   }
 
   $themeState.guestThemeChosen = false;
@@ -304,40 +383,49 @@ export function applyUserPreferences(user) {
 }
 
 export function toggleTheme() {
-  const newTheme = $themeState.current === THEME_CONSTANTS.DARK 
-    ? THEME_CONSTANTS.LIGHT 
+  const newTheme = $themeState.current === THEME_CONSTANTS.DARK
+    ? THEME_CONSTANTS.LIGHT
     : THEME_CONSTANTS.DARK;
   return setTheme(newTheme);
 }
 
 export function toggleColorTheme() {
-  const currentIndex = THEME_CONSTANTS.AVAILABLE_COLORS.indexOf($themeState.currentColor);
-  const nextIndex = (currentIndex + 1) % THEME_CONSTANTS.AVAILABLE_COLORS.length;
-  return setColorTheme(THEME_CONSTANTS.AVAILABLE_COLORS[nextIndex]);
+  const colors = THEME_CONSTANTS.AVAILABLE_COLORS;
+  const nextIndex = (colors.indexOf($themeState.currentColor) + 1) % colors.length;
+  return setColorTheme(colors[nextIndex]);
 }
 
+// ==== 11. الوضع التلقائي (يتبع الجهاز) ====
 export function enableSystemTheme(saveToStorage = true) {
-  if ($themeState.isSystem) return $themeState.current;
+  if (saveToStorage) {
+    storageSet(THEME_CONSTANTS.STORAGE_KEY, THEME_CONSTANTS.SYSTEM);
+    scheduleSyncWithUser(THEME_CONSTANTS.SYSTEM, undefined);
+  }
 
+  if ($themeState.isSystem && $themeState.systemMedia) {
+    // ==== مفعّل مسبقًا: نزامن القيمة فقط ====
+    const media = $themeState.systemMedia;
+    setTheme(media.matches ? THEME_CONSTANTS.DARK : THEME_CONSTANTS.LIGHT, false);
+    return $themeState.current;
+  }
+
+  // ==== نحتفظ بنفس كائن MediaQueryList كي تنجح إزالة المستمع لاحقًا ====
   const darkModeMedia = window.matchMedia(THEME_CONSTANTS.PREFERS_DARK_MEDIA);
-  
   const handleSystemChange = (e) => {
-    const systemTheme = e.matches ? THEME_CONSTANTS.DARK : THEME_CONSTANTS.LIGHT;
-    setTheme(systemTheme, false);
+    setTheme(e.matches ? THEME_CONSTANTS.DARK : THEME_CONSTANTS.LIGHT, false);
   };
 
-  $themeState.systemListener = handleSystemChange;
   darkModeMedia.addEventListener('change', handleSystemChange);
-  
+  $themeState.systemMedia = darkModeMedia;
+  $themeState.systemListener = handleSystemChange;
   $themeState.isSystem = true;
+
   const systemTheme = darkModeMedia.matches ? THEME_CONSTANTS.DARK : THEME_CONSTANTS.LIGHT;
-  
-  if (saveToStorage) {
-    localStorage.setItem(THEME_CONSTANTS.STORAGE_KEY, THEME_CONSTANTS.SYSTEM);
-  }
-  
   setTheme(systemTheme, false);
-  
+
+  updateThemeToggleButtons();
+  document.dispatchEvent(new CustomEvent('themeModeChanged', { detail: { isSystem: true } }));
+
   console.log(`🎨 تفعيل الثيم التلقائي: ${systemTheme}`);
   return systemTheme;
 }
@@ -345,29 +433,28 @@ export function enableSystemTheme(saveToStorage = true) {
 export function disableSystemTheme() {
   if (!$themeState.isSystem) return;
 
-  const darkModeMedia = window.matchMedia(THEME_CONSTANTS.PREFERS_DARK_MEDIA);
-  if ($themeState.systemListener) {
-    darkModeMedia.removeEventListener('change', $themeState.systemListener);
-    $themeState.systemListener = null;
+  if ($themeState.systemMedia && $themeState.systemListener) {
+    $themeState.systemMedia.removeEventListener('change', $themeState.systemListener);
   }
-
+  $themeState.systemMedia = null;
+  $themeState.systemListener = null;
   $themeState.isSystem = false;
+
+  document.dispatchEvent(new CustomEvent('themeModeChanged', { detail: { isSystem: false } }));
   console.log('🎨 تعطيل الثيم التلقائي');
 }
 
-// ==== 9. تطبيق الثيم على DOM ====
+// ==== 12. تطبيق الثيم على DOM ====
 
 function applyThemeToDOM() {
   document.body.setAttribute('data-theme', $themeState.current);
   document.documentElement.setAttribute('data-theme', $themeState.current);
-  
-  updateMetaThemeColor();
 
+  updateMetaThemeColor();
   updateThemeToggleButtons();
   updateThemeIcons();
 }
 
-// ==== 10. تحديث لون شريط الحالة ====
 function updateMetaThemeColor() {
   const meta = document.getElementById('theme-color-meta');
   if (!meta) return;
@@ -394,11 +481,32 @@ function applyColorThemeToDOM() {
     return;
   }
 
-  const finish = () => {
+  const previous = $themeState.lastAppliedColor;
+
+  const finish = (loaded) => {
     if ($themeState.currentColor !== color) return;
+
+    if (!loaded) {
+      // ==== فشل التحميل: نُبقي الثيم السابق فعّالًا ونعيد الحالة إليه ====
+      console.warn(`⚠️ تعذّر تحميل theme-${color}.css، الرجوع إلى ${previous || 'الافتراضي'}`);
+      active.disabled = true;
+      const fallback = previous && previous !== color ? previous : THEME_CONSTANTS.DEFAULT_COLOR;
+      if (fallback !== color) {
+        $themeState.currentColor = fallback;
+        THEME_CONSTANTS.AVAILABLE_COLORS.forEach(c => document.body.classList.remove(`theme-${c}`));
+        document.body.classList.add(`theme-${fallback}`);
+        const fb = links.find(item => item.color === fallback)?.link;
+        if (fb) fb.disabled = false;
+        if (window.$appState) window.$appState.colorTheme = fallback;
+      }
+      updateMetaThemeColor();
+      return;
+    }
+
     links.forEach(item => {
       if (item.link && item.link !== active) item.link.disabled = true;
     });
+    $themeState.lastAppliedColor = color;
     updateMetaThemeColor();
     console.log(`🎨 تم تفعيل الثيم الملون: ${color}`);
   };
@@ -407,26 +515,24 @@ function applyColorThemeToDOM() {
   active.disabled = false;
 
   if (!wasDisabled || active.sheet) {
-    finish();
+    finish(true);
     return;
   }
 
   let done = false;
-  const once = () => { if (done) return; done = true; finish(); };
-  active.addEventListener('load', once, { once: true });
-  active.addEventListener('error', once, { once: true });
-  setTimeout(once, 3000);
+  const once = (loaded) => { if (done) return; done = true; finish(loaded); };
+  active.addEventListener('load', () => once(true), { once: true });
+  active.addEventListener('error', () => once(false), { once: true });
+  setTimeout(() => once(Boolean(active.sheet)), THEME_CONSTANTS.COLOR_LOAD_TIMEOUT);
 }
 
 function updateThemeToggleButtons() {
   const isDark = $themeState.current === THEME_CONSTANTS.DARK;
 
-  // زر الشريط العلوي: زر عادي → aria-pressed
   document.querySelectorAll('.theme-toggle').forEach(button => {
     button.setAttribute('aria-pressed', String(isDark));
   });
 
-  // مفتاح القائمة الجانبية: role="switch" → aria-checked، والنص ثابت "الوضع الليلي"
   document.querySelectorAll('.theme-toggle-sidebar').forEach(button => {
     button.setAttribute('aria-checked', String(isDark));
   });
@@ -442,22 +548,21 @@ function updateThemeIcons() {
   });
 }
 
-// ==== 11. إدارة الأحداث ====
+// ==== 13. إدارة الأحداث ====
 
 function handleMotionPreferenceChange(e) {
   $themeState.isReducedMotion = e.matches;
-  console.log(`🎨 تفضيلات الحركة: ${e.matches ? 'مخفضة' : 'عادية'}`);
 }
 
 function notifyThemeChange(oldTheme, newTheme) {
   if (typeof EventBus !== 'undefined' && EventBus.emit) {
     EventBus.emit('theme:toggled', { theme: newTheme, oldTheme });
   }
-  
-  $themeState.listeners.forEach(listener => {
+
+  [...$themeState.listeners].forEach(listener => {
     try { listener(oldTheme, newTheme); } catch (e) { console.error(e); }
   });
-  
+
   document.dispatchEvent(new CustomEvent('themeChanged', {
     detail: { oldTheme, newTheme, isSystem: $themeState.isSystem, timestamp: Date.now() }
   }));
@@ -466,23 +571,23 @@ function notifyThemeChange(oldTheme, newTheme) {
 function notifyColorThemeChange(oldColor, newColor) {
   EventBus.emit('theme:colorChanged', { color: newColor, oldColor });
 
-  $themeState.colorListeners.forEach(listener => {
+  [...$themeState.colorListeners].forEach(listener => {
     try { listener(oldColor, newColor); } catch (e) { console.error(e); }
   });
-  
+
   document.dispatchEvent(new CustomEvent('colorThemeChanged', {
     detail: { oldColor, newColor, timestamp: Date.now() }
   }));
 }
 
-// ==== 12. تعريض الدوال عالميًا ====
+// ==== 14. تعريض الدوال عالميًا ====
 function exposeGlobalFunctions() {
   window.toggleTheme = toggleTheme;
   window.getCurrentTheme = getCurrentTheme;
   window.getCurrentColorTheme = getCurrentColorTheme;
   window.setTheme = setTheme;
   window.setColorTheme = setColorTheme;
-  
+
   window.$themeManager = {
     initialize: initializeTheme,
     setTheme,
@@ -498,25 +603,61 @@ function exposeGlobalFunctions() {
     isSystemTheme,
     addListener: addThemeListener,
     removeListener: removeThemeListener,
+    addColorListener: addColorThemeListener,
+    removeColorListener: removeColorThemeListener,
     getState: getThemeState,
     constants: THEME_CONSTANTS
   };
 }
 
-// ==== 13. التنظيف ====
+// ==== 15. التنظيف ====
 export function destroyTheme() {
   disableSystemTheme();
+
   clearTimeout($themeState.transitionTimeout);
+  clearTimeout($themeState.syncTimer);
+  if ($themeState.uiRaf) cancelAnimationFrame($themeState.uiRaf);
   $themeState.transitionOverlay?.remove();
-  $themeState.transitionOverlay = null;
+  $themeState.uiObserver?.disconnect();
   $themeState.motionMedia?.removeEventListener('change', handleMotionPreferenceChange);
-  $themeState.motionMedia = null;
-  $themeState.listeners = [];
-  $themeState.colorListeners = [];
-  $themeState.isInitialized = false;
+
+  if ($themeState.storageHandler) window.removeEventListener('storage', $themeState.storageHandler);
+  if ($themeState.visibilityHandler) document.removeEventListener('visibilitychange', $themeState.visibilityHandler);
+
+  if ($themeState.userStateHandler) {
+    try {
+      const off = EventBus.off || EventBus.removeListener;
+      if (typeof off === 'function') off.call(EventBus, 'userStateChanged', $themeState.userStateHandler);
+    } catch (_e) { }
+  }
+
+  THEME_CONSTANTS.AVAILABLE_COLORS.forEach(c => document.body?.classList.remove(`theme-${c}`));
+
+  ['toggleTheme', 'getCurrentTheme', 'getCurrentColorTheme', 'setTheme', 'setColorTheme', '$themeManager']
+    .forEach(name => { try { delete window[name]; } catch (_e) { window[name] = undefined; } });
+
+  $themeState = {
+    ...$themeState,
+    listeners: [],
+    colorListeners: [],
+    transitionTimeout: null,
+    transitionOverlay: null,
+    systemMedia: null,
+    systemListener: null,
+    syncTimer: null,
+    syncListenerAttached: false,
+    userStateHandler: null,
+    motionMedia: null,
+    uiObserver: null,
+    uiRaf: 0,
+    storageHandler: null,
+    visibilityHandler: null,
+    lastAppliedColor: null,
+    isInitialized: false
+  };
 }
 
-// ==== 14. الواجهة العامة ====
+// ==== 16. الواجهة العامة ====
 
 export function getCurrentTheme() {
   return $themeState.current;
@@ -553,8 +694,8 @@ export function removeColorThemeListener(callback) {
 }
 
 export function getThemeState() {
-  return { 
-    theme: $themeState.current, 
+  return {
+    theme: $themeState.current,
     colorTheme: $themeState.currentColor,
     isSystem: $themeState.isSystem,
     isReducedMotion: $themeState.isReducedMotion,
@@ -569,6 +710,8 @@ export default {
   applyUserPreferences,
   toggleTheme,
   toggleColorTheme,
+  enableSystemTheme,
+  disableSystemTheme,
   getCurrentTheme,
   getCurrentColorTheme,
   isDarkMode,
@@ -579,3 +722,6 @@ export default {
   removeColorListener: removeColorThemeListener,
   constants: THEME_CONSTANTS
 };
+
+// ==== تنفيذ التطبيق المبكر عند تقييم الوحدة ====
+applySavedThemeEarly();

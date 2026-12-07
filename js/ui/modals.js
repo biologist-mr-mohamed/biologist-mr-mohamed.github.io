@@ -1,4 +1,4 @@
-/* النوافذ والإشعارات المرئية المركزية - v5.0.0 */
+/* js/ui/modals.js | النوافذ والإشعارات المرئية المركزية | الإصدار 5.0.0 */
 
 // ==== 1. الاستيراد ====
 import {
@@ -97,10 +97,8 @@ function _ensureToastContainer() {
   if (!container) {
     container = document.createElement('div');
     container.id = MODALS_CONFIG.TOAST_CONTAINER_ID;
-    container.setAttribute('aria-live', 'polite');
-    container.setAttribute('aria-atomic', 'false');
     container.setAttribute('role', 'region');
-    container.setAttribute('aria-label', 'الإشعارات');
+    container.setAttribute('aria-label', 'رسائل النظام');
     document.body.appendChild(container);
   }
   return container;
@@ -117,17 +115,15 @@ function toast(message, type = 'info', duration = MODALS_CONFIG.TOAST_DURATION) 
   const id = _genId('toast');
   const icon = TYPE_ICONS[type] || TYPE_ICONS.info;
 
-  container.setAttribute('aria-live', type === 'error' || type === 'warning' ? 'assertive' : 'polite');
-
   const el = document.createElement('div');
   el.id = id;
   el.className = `modals-toast modals-toast--${type}`;
-  el.setAttribute('role', 'alert');
+  el.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
   el.setAttribute('dir', 'rtl');
   el.innerHTML = `
     <i class="fas ${icon} modals-toast__icon" aria-hidden="true"></i>
     <span class="modals-toast__message">${escapeHtml(message)}</span>
-    <button class="modals-toast__close" aria-label="إغلاق الإشعار" data-toast-id="${id}">
+    <button class="modals-toast__close" aria-label="إغلاق الرسالة" data-toast-id="${id}">
       <i class="fas fa-times" aria-hidden="true"></i>
     </button>
     <div class="modals-toast__progress" style="animation-duration: ${duration}ms"></div>
@@ -279,17 +275,13 @@ function _openModal(config) {
 function _renderModal(config) {
   _state.activeModal = config;
   document.body.classList.add('modals-body-locked');
-
-  config._trapHandler = _trapFocus(document.body);
-
   _state.returnFocusEl = document.activeElement;
 
-  const el = document.getElementById(config._id);
-  if (el) {
-    const focusable = _getFocusable(el);
-    if (focusable.length) {
-      setTimeout(() => focusable[0].focus(), 60);
-    }
+  if (typeof config._mount === 'function') {
+    const handlers = config._mount() || {};
+    config._escHandler = handlers.escHandler || null;
+    config._trapHandler = handlers.trapHandler || null;
+    config._mount = null;
   }
 
   _emitEvent('modal:opened', { type: config.type, id: config._id });
@@ -471,26 +463,23 @@ function confirm(options = {}) {
     const closeBtn = el.querySelector('.modals-dialog__close-x');
     if (closeBtn) closeBtn.addEventListener('click', () => doClose(false));
 
-    _ensureDialogLayer().appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
-
-    const backdropClose = closeOnBackdrop ? () => doClose(false) : null;
-    _showBackdrop(backdropClose);
-    const escHandler = _addEscapeListener(() => doClose(false), closeOnBackdrop);
-
     _openModal({
       _id: id,
       type: 'confirm',
       priority,
-      _escHandler: escHandler,
-      _trapHandler: _trapFocus(el),
+      _mount: () => {
+        _ensureDialogLayer().appendChild(el);
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
+        const backdropClose = closeOnBackdrop ? () => doClose(false) : null;
+        _showBackdrop(backdropClose);
+        const escHandler = _addEscapeListener(() => doClose(false), closeOnBackdrop);
+        setTimeout(() => {
+          const focusable = _getFocusable(el);
+          if (focusable.length) focusable[focusable.length - 1]?.focus();
+        }, 60);
+        return { escHandler, trapHandler: _trapFocus(el) };
+      },
     });
-
-    _state.returnFocusEl = document.activeElement;
-    setTimeout(() => {
-      const focusable = _getFocusable(el);
-      if (focusable.length) focusable[focusable.length - 1]?.focus();
-    }, 60);
   });
 }
 
@@ -540,23 +529,21 @@ function alert(options = {}) {
     el.querySelector('.modals-btn--confirm').addEventListener('click', doClose);
     el.querySelector('.modals-dialog__close-x').addEventListener('click', doClose);
 
-    _ensureDialogLayer().appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
-    _showBackdrop(doClose);
-    const escHandler = _addEscapeListener(doClose, true);
-
     _openModal({
       _id: id,
       type: 'alert',
       priority,
-      _escHandler: escHandler,
-      _trapHandler: _trapFocus(el),
+      _mount: () => {
+        _ensureDialogLayer().appendChild(el);
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
+        _showBackdrop(doClose);
+        const escHandler = _addEscapeListener(doClose, true);
+        setTimeout(() => {
+          el.querySelector('.modals-btn--confirm')?.focus();
+        }, 60);
+        return { escHandler, trapHandler: _trapFocus(el) };
+      },
     });
-
-    _state.returnFocusEl = document.activeElement;
-    setTimeout(() => {
-      el.querySelector('.modals-btn--confirm')?.focus();
-    }, 60);
   });
 }
 
@@ -646,21 +633,19 @@ function prompt(options = {}) {
     el.querySelector('.modals-dialog__close-x').addEventListener('click', doCancel);
     inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') doConfirm(); });
 
-    _ensureDialogLayer().appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
-    _showBackdrop(doCancel);
-    const escHandler = _addEscapeListener(doCancel, true);
-
     _openModal({
       _id: id,
       type: 'prompt',
       priority,
-      _escHandler: escHandler,
-      _trapHandler: _trapFocus(el),
+      _mount: () => {
+        _ensureDialogLayer().appendChild(el);
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
+        _showBackdrop(doCancel);
+        const escHandler = _addEscapeListener(doCancel, true);
+        setTimeout(() => inputEl.focus(), 60);
+        return { escHandler, trapHandler: _trapFocus(el) };
+      },
     });
-
-    _state.returnFocusEl = document.activeElement;
-    setTimeout(() => inputEl.focus(), 60);
   });
 }
 
@@ -706,23 +691,21 @@ function info(options = {}) {
     el.querySelector('.modals-btn--close').addEventListener('click', doClose);
     el.querySelector('.modals-dialog__close-x').addEventListener('click', doClose);
 
-    _ensureDialogLayer().appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
-    _showBackdrop(doClose);
-    const escHandler = _addEscapeListener(doClose, true);
-
     _openModal({
       _id: id,
       type: 'info',
       priority,
-      _escHandler: escHandler,
-      _trapHandler: _trapFocus(el),
+      _mount: () => {
+        _ensureDialogLayer().appendChild(el);
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
+        _showBackdrop(doClose);
+        const escHandler = _addEscapeListener(doClose, true);
+        setTimeout(() => {
+          el.querySelector('.modals-btn--close')?.focus();
+        }, 60);
+        return { escHandler, trapHandler: _trapFocus(el) };
+      },
     });
-
-    _state.returnFocusEl = document.activeElement;
-    setTimeout(() => {
-      el.querySelector('.modals-btn--close')?.focus();
-    }, 60);
   });
 }
 
@@ -864,24 +847,21 @@ function imagePreview(src, alt = '') {
 
   el.addEventListener('touchend', () => { lastTouchDist = null; });
 
-  document.body.appendChild(el);
-  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-imgpreview--visible')));
-  _showBackdrop(null);
-
-  const escHandler = _addEscapeListener(doClose, true);
-
   _openModal({
     _id: id,
     type: 'imagePreview',
     priority: 'normal',
-    _escHandler: escHandler,
-    _trapHandler: _trapFocus(el),
+    _mount: () => {
+      document.body.appendChild(el);
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-imgpreview--visible')));
+      _showBackdrop(null);
+      const escHandler = _addEscapeListener(doClose, true);
+      setTimeout(() => {
+        el.querySelector('.modals-imgpreview__close')?.focus();
+      }, 60);
+      return { escHandler, trapHandler: _trapFocus(el) };
+    },
   });
-
-  _state.returnFocusEl = document.activeElement;
-  setTimeout(() => {
-    el.querySelector('.modals-imgpreview__close')?.focus();
-  }, 60);
 }
 
 function bottomSheet(options = {}) {
@@ -965,25 +945,22 @@ function bottomSheet(options = {}) {
 
     el.querySelector('.modals-bottomsheet__cancel').addEventListener('click', () => doClose(null));
 
-    document.body.appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-bottomsheet--visible')));
-    _showBackdrop(() => doClose(null));
-
-    const escHandler = _addEscapeListener(() => doClose(null), true);
-
     _openModal({
       _id: id,
       type: 'bottomSheet',
       priority,
-      _escHandler: escHandler,
-      _trapHandler: _trapFocus(el),
+      _mount: () => {
+        document.body.appendChild(el);
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-bottomsheet--visible')));
+        _showBackdrop(() => doClose(null));
+        const escHandler = _addEscapeListener(() => doClose(null), true);
+        setTimeout(() => {
+          const focusable = _getFocusable(el);
+          if (focusable.length) focusable[0]?.focus();
+        }, 60);
+        return { escHandler, trapHandler: _trapFocus(el) };
+      },
     });
-
-    _state.returnFocusEl = document.activeElement;
-    setTimeout(() => {
-      const focusable = _getFocusable(el);
-      if (focusable.length) focusable[0]?.focus();
-    }, 60);
   });
 }
 
@@ -998,11 +975,13 @@ function showModal(options = {}) {
       buttons = [],
       onOpen,
       onClose,
+      beforeClose,
       onConfirm,
       onPreview,
       closeOnBackdrop = true,
       priority = 'normal',
       stack = false,
+      variant = '',
     } = options;
 
     const contentToUse = html || content || '';
@@ -1019,7 +998,7 @@ function showModal(options = {}) {
       </button>
     `).join('');
 
-    const el = _createDialogElement(id, 'modals-custom', 'dialog', size);
+    const el = _createDialogElement(id, `modals-custom${variant ? ` modals-dialog--${variant}` : ''}`, 'dialog', size);
     el.setAttribute('aria-labelledby', `${id}-title`);
 
     el.innerHTML = `
@@ -1058,7 +1037,16 @@ function showModal(options = {}) {
       close: (result = null, afterClose = null) => doClose(result, afterClose),
     };
 
-    el.querySelector('.modals-dialog__close-x').addEventListener('click', () => doClose(null));
+    const requestClose = async () => {
+      if (typeof beforeClose === 'function') {
+        let allowed = true;
+        try { allowed = (await beforeClose(modalInstance)) !== false; } catch (_e) { allowed = true; }
+        if (!allowed) return;
+      }
+      doClose(null);
+    };
+
+    el.querySelector('.modals-dialog__close-x').addEventListener('click', requestClose);
 
     const modalBtns = el.querySelectorAll('.modals-btn');
     modalBtns.forEach((btn) => {
@@ -1108,32 +1096,27 @@ function showModal(options = {}) {
       });
     });
 
-    _ensureDialogLayer().appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
-
-    const backdropClose = closeOnBackdrop ? () => doClose(null) : null;
-    _showBackdrop(backdropClose);
-    const escHandler = _addEscapeListener(() => doClose(null), true);
+    const mount = () => {
+      _ensureDialogLayer().appendChild(el);
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
+      const backdropClose = closeOnBackdrop ? requestClose : null;
+      _showBackdrop(backdropClose);
+      const escHandler = _addEscapeListener(requestClose, true);
+      setTimeout(() => {
+        const focusable = _getFocusable(el);
+        if (focusable.length) focusable[0]?.focus();
+      }, 60);
+      return { escHandler, trapHandler: _trapFocus(el) };
+    };
 
     if (stack) {
-      _pushStackedModal({ _id: id, _escHandler: escHandler, _trapHandler: _trapFocus(el) });
+      const handlers = mount();
+      _pushStackedModal({ _id: id, _escHandler: handlers.escHandler, _trapHandler: handlers.trapHandler });
     } else {
-      _openModal({
-        _id: id,
-        type: 'custom',
-        priority,
-        _escHandler: escHandler,
-        _trapHandler: _trapFocus(el),
-      });
-      _state.returnFocusEl = document.activeElement;
+      _openModal({ _id: id, type: 'custom', priority, _mount: mount });
     }
 
     if (onOpen) onOpen(modalInstance);
-
-    setTimeout(() => {
-      const focusable = _getFocusable(el);
-      if (focusable.length) focusable[0]?.focus();
-    }, 60);
   });
 }
 const AVATAR_PICKER_COLS = 5;
@@ -1332,25 +1315,22 @@ function avatarPicker(options = {}) {
 
     sync();
 
-    _ensureDialogLayer().appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
-
-    _showBackdrop(closeOnBackdrop ? () => doClose(null) : null);
-    const escHandler = _addEscapeListener(() => doClose(null), true);
-
     _openModal({
       _id: id,
       type: 'avatarPicker',
       priority,
-      _escHandler: escHandler,
-      _trapHandler: _trapFocus(el),
+      _mount: () => {
+        _ensureDialogLayer().appendChild(el);
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('modals-dialog--visible')));
+        _showBackdrop(closeOnBackdrop ? () => doClose(null) : null);
+        const escHandler = _addEscapeListener(() => doClose(null), true);
+        setTimeout(() => {
+          const target = items.find((btn) => btn.tabIndex === 0) || _getFocusable(el)[0];
+          if (target) target.focus();
+        }, 60);
+        return { escHandler, trapHandler: _trapFocus(el) };
+      },
     });
-
-    _state.returnFocusEl = document.activeElement;
-    setTimeout(() => {
-      const target = items.find((btn) => btn.tabIndex === 0) || _getFocusable(el)[0];
-      if (target) target.focus();
-    }, 60);
   });
 }
 
@@ -1493,6 +1473,21 @@ function destroyModals() {
   console.log('[modals.js] تم التنظيف الكامل');
 }
 
+// ==== 14-ب. حارس الفتح ====
+
+let _openGuardTimer = null;
+
+function releaseGuard() {
+  clearTimeout(_openGuardTimer);
+  _openGuardTimer = null;
+}
+
+function acquireGuard(timeout = 4000) {
+  if (_openGuardTimer !== null) return false;
+  _openGuardTimer = setTimeout(releaseGuard, timeout);
+  return true;
+}
+
 // ==== 15. الواجهة العامة ====
 
 const modals = {
@@ -1508,6 +1503,8 @@ const modals = {
   avatarPicker,
   closeAll,
   closeAllModals: closeAll,
+  acquireGuard,
+  releaseGuard,
   init: initModals,
   destroy: destroyModals,
 };
@@ -1535,6 +1532,8 @@ export {
   showModal,
   avatarPicker,
   closeAll,
+  acquireGuard,
+  releaseGuard,
   initModals,
   destroyModals,
 };

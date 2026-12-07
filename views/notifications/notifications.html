@@ -1,0 +1,73 @@
+<!-- views/notifications/notifications.html | صفحة الإشعارات الكاملة (بحث، تصنيف، تحديد متعدد). | الإصدار 5.0.0 -->
+<!-- ==== صفحة الإشعارات - الإصدار 5.0.0 ==== -->
+<div class="page-content np-page" data-page="notifications" id="notifications-page">
+
+  <!-- ==== التنقل التفصيلي (Breadcrumb) ==== -->
+  <nav class="np-breadcrumb" aria-label="مسار التنقل">
+    <ol class="np-breadcrumb-list">
+      <li class="np-breadcrumb-item">
+        <a href="/" class="np-breadcrumb-link" data-nav-target="home" aria-label="الرئيسية">
+          <i class="fas fa-home" aria-hidden="true"></i>
+        </a>
+      </li>
+      <li class="np-breadcrumb-item active" aria-current="page">الإشعارات</li>
+    </ol>
+  </nav>
+
+  <!-- ==== هيدر الصفحة ==== -->
+  <header class="np-header">
+    <div class="np-header-content">
+      <div class="np-header-title">
+        <h1 class="np-page-title" id="np-title">
+          <i class="fas fa-bell np-title-icon" aria-hidden="true"></i>
+          <span>الإشعارات</span>
+        </h1>
+        <p class="np-page-subtitle" id="np-subtitle" aria-live="polite"></p>
+      </div>
+      <div class="np-search" role="search">
+        <i class="fas fa-search np-search__icon" aria-hidden="true"></i>
+        <input type="search" class="np-search__input" id="np-search" name="np-search"
+               placeholder="ابحث في الإشعارات..." aria-label="البحث في الإشعارات"
+               autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="search" enterkeyhint="search" />
+        <button type="button" class="np-search__clear" id="np-clear-search" aria-label="مسح البحث" hidden>
+          <i class="fas fa-times" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="np-actions">
+        <button type="button" class="np-btn" id="np-mark-all" disabled>
+          <i class="fas fa-check-double" aria-hidden="true"></i>
+          <span>تعليم الكل كمقروء</span>
+        </button>
+        <button type="button" class="np-btn np-btn--danger" id="np-clear-all" disabled>
+          <i class="fas fa-trash-alt" aria-hidden="true"></i>
+          <span>حذف الكل</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==== شريط التصنيف والبحث ==== -->
+  <div class="np-toolbar">
+    <div class="np-tabs" id="np-tabs" role="tablist" aria-label="تصنيف الإشعارات"></div>
+    <button type="button" class="np-chip" id="np-unread-only" aria-pressed="false">غير المقروءة فقط</button>
+  </div>
+
+  <!-- ==== قائمة الإشعارات ==== -->
+  <div class="np-card">
+    <div class="np-bulkbar" id="np-bulkbar" hidden>
+      <label class="np-selectall">
+        <input type="checkbox" id="np-select-all" />
+        <span id="np-selected-label">تحديد الكل</span>
+      </label>
+      <button type="button" class="np-btn np-btn--danger" id="np-delete-selected" disabled>
+        <i class="fas fa-trash-alt" aria-hidden="true"></i>
+        <span>حذف المحدد</span>
+      </button>
+    </div>
+    <div class="np-list" id="np-list" role="tabpanel"></div>
+    <div class="np-more" id="np-more" hidden>
+      <button type="button" class="np-more__btn" id="np-more-btn">عرض المزيد</button>
+    </div>
+  </div>
+
+</div>

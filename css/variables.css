@@ -1,4 +1,4 @@
-/* نظام متغيرات المنصة - v5.0.0 */
+/* css/variables.css | نظام متغيرات المنصة | الإصدار 5.0.0 */
 
 :root {
 
@@ -11,7 +11,7 @@
   --primary-light: #8a9ef0;
   --primary-rgb: 102, 126, 234;
   --on-primary: #ffffff;
-  
+
   --secondary: #764ba2;
   --secondary-light: #8a6ec5;
   --accent: #f093fb;
@@ -20,31 +20,42 @@
   --surface-light-rgb: 255, 255, 255;
   --surface-dark-rgb: 30, 30, 40;
   --secondary-rgb: 118, 75, 162;
-  
+
   /* ==== 3. ألوان الحالة ==== */
   --success: #4CAF50;
   --success-light: #81C784;
   --success-rgb: 76, 175, 80;
-  
+
   --warning: #FFC107;
   --warning-light: #FFD54F;
   --warning-rgb: 255, 193, 7;
-  
+
   --error: #F44336;
   --error-light: #E57373;
   --error-rgb: 244, 67, 54;
-  
+  --on-error: #ffffff;
+
   --info: #2196F3;
   --info-rgb: 33, 150, 243;
-  
+
+  --success-text: #377f3a;
+  --warning-text: #8e6b00;
+  --error-text: #de1b0c;
+  --info-text: #0b72c5;
+
+  --notif-lesson: #0e7490;
+  --notif-comment: #3f6212;
+  --notif-like: #be185d;
+  --notif-complaint: #c2410c;
+
   /* ==== 4. ألوان XP والمستوى والتحديات ==== */
   --xp-start: #FFD700;
   --xp-end: #FFA000;
   --level-badge-bg: var(--primary);
-  --level-badge-text: #ffffff;
+  --level-badge-text: var(--on-primary);
   --challenge-bg: rgba(var(--primary-rgb), 0.1);
   --challenge-border: rgba(var(--primary-rgb), 0.3);
-  
+
   /* ==== 5. ألوان الخلفية والسطح ==== */
   --background-light: #f8f9fa;
   --background-dark: #121212;
@@ -52,7 +63,7 @@
   --surface-dark: #1e1e1e;
   --surface-hover-light: rgba(var(--primary-rgb), 0.05);
   --surface-hover-dark: rgba(var(--accent-rgb), 0.05);
-  
+
   /* ==== 6. ألوان النصوص ==== */
   --text-primary-light: #212121;
   --text-secondary-light: #616161;
@@ -60,13 +71,13 @@
   --text-primary-dark: #ffffff;
   --text-secondary-dark: #bdbdbd;
   --text-tertiary-dark: #9e9e9e;
-  
+
   /* ==== 7. ألوان التفاعل ==== */
   --hover-light: rgba(var(--primary-rgb), 0.1);
   --hover-dark: rgba(var(--accent-rgb), 0.1);
   --active-light: rgba(var(--primary-rgb), 0.2);
   --active-dark: rgba(var(--accent-rgb), 0.2);
-  
+
   /* ==== 8. ألوان إطارات الصورة الرمزية ==== */
   --frame-bronze-start: #cd7f32;
   --frame-bronze-end:   #a0522d;
@@ -78,13 +89,13 @@
   --frame-teacher-end:   #764ba2;
   --frame-mod-start:     #11998e;
   --frame-mod-end:       #38ef7d;
-  
+
   /* ==== 9. الظلال المتدرجة ==== */
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
   --shadow-md: 0 3px 6px rgba(0,0,0,0.16), 0 3px 6px rgba(0,0,0,0.23);
   --shadow-lg: 0 10px 20px rgba(0,0,0,0.19), 0 6px 6px rgba(0,0,0,0.22);
   --shadow-xl: 0 14px 28px rgba(0,0,0,0.25), 0 10px 10px rgba(0,0,0,0.22);
-  
+
   /* ==== 10. الانتقالات والحركات ==== */
   --transition-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -95,7 +106,7 @@
   --duration-fast: 0.2s;
   --duration-base: 0.3s;
   --duration-slow: 0.5s;
-  
+
   /* ==== 11. الحدود والزوايا ==== */
   --border-radius-sm: 4px;
   --border-radius-md: 8px;
@@ -106,12 +117,12 @@
   --border-width: 1px;
   --border-color-light: rgba(0,0,0,0.1);
   --border-color-dark: rgba(255,255,255,0.1);
-  
+
   /* ==== 12. نظام الخطوط ==== */
   --font-family-arabic: 'Cairo', sans-serif;
   --font-family-english: 'Poppins', sans-serif;
   --font-family-code: 'Fira Code', Consolas, monospace;
-  
+
   /* ==== 13. أحجام الخطوط ==== */
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
@@ -123,7 +134,7 @@
   --font-size-4xl: 2.25rem;
   --font-size-5xl: 3rem;
   --font-size-6xl: 3.75rem;
-  
+
   /* ==== 14. نظام المسافات ==== */
   --space-0: 0;
   --space-1: 0.25rem;
@@ -141,7 +152,7 @@
   --space-20: 5rem;
   --space-24: 6rem;
   --space-32: 8rem;
-  
+
   /* ==== 15. أبعاد العناصر الثابتة ==== */
   --container-width: 1200px;
   --max-width: 1440px;
@@ -151,7 +162,7 @@
   --navbar-height: 60px;
   --bottom-nav-height: 70px;
   --footer-height: auto;
-  
+
   /* ==== 17. متغيرات الـ Navbar ==== */
   --navbar-btn-size: 40px;
   --navbar-duration: 0.25s;
@@ -163,7 +174,7 @@
   --navbar-border-dark: rgba(255, 255, 255, 0.06);
   --navbar-shadow-light: 0 2px 20px rgba(0, 0, 0, 0.06), 0 1px 0 rgba(0,0,0,0.03);
   --navbar-shadow-dark: 0 2px 24px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255,255,255,0.04);
-  
+
   /* ==== 18. أحجام صورة الشريط العلوي ==== */
   --avatar-sm-size: 36px;
   --avatar-sm-wrapper: 42px;
@@ -192,7 +203,6 @@
   --logo-mask-word-teal: url('/assets/icons/logo_icons/word_teal_mask.png');
   --logo-mask-word-dark: url('/assets/icons/logo_icons/word_dark_mask.png');
 
-  /* موجتا مؤشر التحميل (SVG مضمّن) */
   --bio-wave-f: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 260' preserveAspectRatio='none'%3E%3Cpath d='M0 10C16 0 34 0 50 10S84 20 100 10V260H0Z'/%3E%3C/svg%3E");
   --bio-wave-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 260' preserveAspectRatio='none'%3E%3Cpath d='M0 10C16 20 34 20 50 10S84 0 100 10V260H0Z' fill-opacity='.45'/%3E%3C/svg%3E");
 
@@ -222,6 +232,7 @@
   /* ==== 22. طبقات العرض ==== */
   --z-fab: 900;
   --z-navbar: 1000;
+  --z-notifications: 1090;
   --z-drawer-overlay: 1099;
   --z-drawer: 1100;
   --z-preloader: 9999;
@@ -233,7 +244,7 @@
   --breakpoint-lg: 992px;
   --breakpoint-xl: 1200px;
   --breakpoint-xxl: 1400px;
-  
+
   /* ==== 24. نظام النوافذ والإشعارات ==== */
   --modals-z-modal:       9000;
   --modals-z-toast:       9500;
@@ -243,7 +254,7 @@
   --modals-backdrop-bg:   rgba(0, 0, 0, 0.55);
   --modals-backdrop-blur: blur(4px);
   --modals-min-touch:     44px;
-  
+
   --btn-padding-y: var(--space-2);
   --btn-padding-x: var(--space-4);
   --btn-font-size: var(--font-size-base);
@@ -268,11 +279,11 @@
   --role-parent-rgb: var(--warning-rgb);
   --role-student-color: var(--success);
   --role-student-rgb: var(--success-rgb);
-  
+
   /* ==== 25. متغيرات الحالة ==== */
   --is-dark-mode: 0;
   --is-rtl: 1;
-  
+
   /* ==== 26. متغيرات الدروس ==== */
 --status-completed-bg: rgba(76, 175, 80, 0.9);
 --status-inprogress-bg: rgba(255, 193, 7, 0.9);
@@ -297,36 +308,46 @@
   --background-light: #121212;
   --surface-light: #1e1e1e;
   --surface-hover-light: rgba(var(--accent-rgb), 0.1);
-  
+
   --text-primary-light: #ffffff;
   --text-secondary-light: #bdbdbd;
   --text-tertiary-light: #9e9e9e;
-  
+
   --border-color-light: rgba(255,255,255,0.1);
-  
+
   --hover-light: rgba(var(--accent-rgb), 0.15);
   --active-light: rgba(var(--accent-rgb), 0.25);
-  
+
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.5);
   --shadow-md: 0 4px 6px rgba(0,0,0,0.6);
   --shadow-lg: 0 10px 20px rgba(0,0,0,0.7);
   --shadow-xl: 0 15px 30px rgba(0,0,0,0.8);
-  
+
   --xp-start: #FFD700;
   --xp-end: #FFA000;
   --level-badge-bg: var(--primary);
-  --level-badge-text: #ffffff;
+  --level-badge-text: var(--on-primary);
   --challenge-bg: rgba(var(--primary-rgb), 0.15);
   --challenge-border: rgba(var(--primary-rgb), 0.4);
 
 --video-bg: #0a0a0f;
 --video-placeholder-bg: #0d1117;
 --video-placeholder-gradient: #161b22;
-  
+
   --glass-bg-light: var(--glass-bg-dark);
   --drawer-shadow: 2px 0 30px rgba(0, 0, 0, 0.65);
 
   --is-dark-mode: 1;
+
+  --success-text: var(--success);
+  --warning-text: var(--warning);
+  --error-text: var(--error);
+  --info-text: var(--info);
+
+  --notif-lesson: #22d3ee;
+  --notif-comment: #a3e635;
+  --notif-like: #f472b6;
+  --notif-complaint: #fb923c;
 
   --logo-dark: #C9D6EE;
 }
@@ -342,22 +363,22 @@
     --font-size-4xl: 1.875rem;
     --font-size-5xl: 2.25rem;
     --font-size-6xl: 2.75rem;
-    
+
     --space-1: 0.2rem;
     --space-2: 0.4rem;
     --space-3: 0.6rem;
     --space-4: 0.8rem;
     --space-5: 1rem;
     --space-6: 1.2rem;
-    
+
     --navbar-height: 52px;
     --bottom-nav-height: 56px;
     --navbar-btn-size: 36px;
     --sidebar-width: 280px;
-    
+
     --avatar-sm-wrapper: 36px;
     --avatar-sm-size: 30px;
-    
+
     --drawer-avatar-size: 80px;
     --drawer-avatar-wrapper-size: 71px;
     --drawer-avatar-wrapper-border: 3.5px;
@@ -400,7 +421,6 @@
 }
 
 /* ==== 34. وضع الكمبيوتر (ماوس + عرض ≥ 992px) ==== */
-/* نفس الشرط مكرر في navbar.css و drawer.css و navbar.js و drawer.js — لا يُغيَّر في ملف دون الباقي */
 @media (min-width: 992px) and (hover: hover) and (pointer: fine) {
   :root {
     --navbar-height: 64px;
@@ -413,4 +433,33 @@
     --drawer-verification-font: 11px;
     --drawer-verification-border: 2px;
   }
+}
+
+/* ==== 35. هوية الصفحات الموحدة (Brand Surface Tokens) ==== */
+:root {
+  --brand-gradient: linear-gradient(135deg, var(--primary), var(--secondary));
+  --brand-gradient-accent: linear-gradient(135deg, var(--primary), var(--accent));
+  --brand-border: rgba(var(--primary-rgb), 0.16);
+  --brand-border-strong: rgba(var(--primary-rgb), 0.35);
+  --brand-glow: rgba(var(--primary-rgb), 0.35);
+  --brand-tint: rgba(var(--primary-rgb), 0.08);
+  --brand-tint-strong: rgba(var(--primary-rgb), 0.16);
+  --brand-focus-ring: 0 0 0 3px rgba(var(--primary-rgb), 0.22);
+  --brand-hover-shadow: 0 16px 36px -14px rgba(var(--primary-rgb), 0.45), 0 0 0 1px rgba(var(--primary-rgb), 0.28);
+  --brand-header-overlay:
+    radial-gradient(60% 140% at 0% 0%, rgba(var(--primary-rgb), 0.14), transparent 60%),
+    radial-gradient(50% 120% at 100% 100%, rgba(var(--accent-rgb), 0.12), transparent 60%);
+  --brand-card-radius: var(--border-radius-xl);
+  --brand-icon-size: 48px;
+  --on-brand-soft: rgba(255, 255, 255, 0.22);
+}
+
+[data-theme="dark"] {
+  --brand-border: rgba(var(--accent-rgb), 0.16);
+  --brand-border-strong: rgba(var(--accent-rgb), 0.35);
+  --brand-glow: rgba(var(--accent-rgb), 0.3);
+  --brand-tint: rgba(var(--primary-rgb), 0.14);
+  --brand-tint-strong: rgba(var(--primary-rgb), 0.26);
+  --brand-focus-ring: 0 0 0 3px rgba(var(--accent-rgb), 0.28);
+  --brand-hover-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(var(--accent-rgb), 0.3);
 }

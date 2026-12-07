@@ -1,18 +1,15 @@
-/*
- * css/themes/theme-pink.css — الثيم الوردي (Pink Blossom)
- * الإصدار: v5.0.0 | Biologist Platform
- * ============================================================================
- * المسؤولية: متغيرات الألوان والظلال للوضعين النهاري والليلي
- * البنية:    primary → secondary → accent → الخلفيات → النصوص → الحدود → التفاعل → الظلال → XP والتحديات
- * ============================================================================
- */
+/* css/themes/theme-pink.css | الثيم اللوني الوردي. | الإصدار 5.0.0 */
+
+/* ==== 🌸 الثيم الوردي (Pink Blossom) - الإصدار 5.0.0 ==== */
+/* ==== يحتوي على جميع المتغيرات اللونية للوضعين النهاري والليلي ==== */
 
 :root,
 [data-theme="light"] {
-  --primary: #e91e63;
-  --primary-dark: #c2185b;
+  --primary: #d81b60;
+  --primary-dark: #ad1457;
   --primary-light: #f06292;
-  --primary-rgb: 233, 30, 99;
+  --primary-rgb: 216, 27, 96;
+  --on-primary: #ffffff;
 
   --secondary: #f48fb1;
   --secondary-light: #f8bbd0;
@@ -24,38 +21,41 @@
 
   --background-light: #fff5f8;
   --surface-light: #ffffff;
-  --surface-hover-light: rgba(233, 30, 99, 0.08);
+  --surface-light-rgb: 255, 255, 255;
+  --surface-hover-light: rgba(216, 27, 96, 0.08);
 
   --text-primary-light: #3c1e2a;
   --text-secondary-light: #6b4a5a;
   --text-tertiary-light: #976375;
 
-  --border-color-light: rgba(233, 30, 99, 0.2);
-  --border-color-dark: rgba(233, 30, 99, 0.3);
+  --border-color-light: rgba(216, 27, 96, 0.2);
+  --border-color-dark: rgba(216, 27, 96, 0.3);
 
-  --hover-light: rgba(233, 30, 99, 0.1);
-  --active-light: rgba(233, 30, 99, 0.2);
+  --hover-light: rgba(216, 27, 96, 0.1);
+  --active-light: rgba(216, 27, 96, 0.2);
 
-  --shadow-sm: 0 2px 8px rgba(233, 30, 99, 0.1);
-  --shadow-md: 0 4px 16px rgba(233, 30, 99, 0.15);
-  --shadow-lg: 0 8px 24px rgba(233, 30, 99, 0.2);
-  --shadow-xl: 0 12px 32px rgba(233, 30, 99, 0.25);
+  --shadow-sm: 0 2px 8px rgba(216, 27, 96, 0.1);
+  --shadow-md: 0 4px 16px rgba(216, 27, 96, 0.15);
+  --shadow-lg: 0 8px 24px rgba(216, 27, 96, 0.2);
+  --shadow-xl: 0 12px 32px rgba(216, 27, 96, 0.25);
 
-  --xp-start: #ffd700;
-  --xp-end: #ffa000;
+  --xp-start: #FFD700;
+  --xp-end: #FFA000;
   --level-badge-bg: var(--primary);
-  --level-badge-text: #ffffff;
-  --challenge-bg: rgba(233, 30, 99, 0.1);
-  --challenge-border: rgba(233, 30, 99, 0.3);
+  --level-badge-text: var(--on-primary);
+  --challenge-bg: rgba(216, 27, 96, 0.1);
+  --challenge-border: rgba(216, 27, 96, 0.3);
 
-  --on-primary: #ffffff;
+  --primary-text: #d81b60;
+  --accent-text: #e1004c;
 }
 
 [data-theme="dark"] {
   --primary: #f06292;
-  --primary-dark: #e91e63;
+  --primary-dark: #ea2769;
   --primary-light: #f48fb1;
   --primary-rgb: 240, 98, 146;
+  --on-primary: #ffffff;
 
   --secondary: #f8bbd0;
   --secondary-light: #fce4ec;
@@ -67,7 +67,10 @@
 
   --background-light: #1e0a14;
   --surface-light: #2d1a24;
+  --surface-light-rgb: 45, 26, 36;
   --surface-hover-light: rgba(233, 30, 99, 0.12);
+  --navbar-bg-dark: rgba(30, 10, 20, 0.94);
+  --glass-bg-dark: rgba(45, 26, 36, 0.90);
 
   --text-primary-light: #fce4ec;
   --text-secondary-light: #d4a5b5;
@@ -84,11 +87,13 @@
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.7);
   --shadow-xl: 0 12px 32px rgba(0, 0, 0, 0.8);
 
-  --xp-start: #ffd700;
-  --xp-end: #ff8f00;
+  --xp-start: #FFD700;
+  --xp-end: #FF8F00;
+  --level-badge-bg: var(--primary);
+  --level-badge-text: var(--on-primary);
   --challenge-bg: rgba(240, 98, 146, 0.15);
   --challenge-border: rgba(240, 98, 146, 0.4);
 
-  --on-primary: #ffffff;
-  --level-badge-text: var(--on-primary);
+  --primary-text: var(--primary);
+  --accent-text: var(--accent);
 }

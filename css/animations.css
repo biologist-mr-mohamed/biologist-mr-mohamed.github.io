@@ -1,4 +1,4 @@
-/* نظام الحركات والتأثيرات البصرية - v5.0.0 */
+/* css/animations.css | نظام الحركات والتأثيرات البصرية | الإصدار 5.0.0 */
 
 /* ==== 1. التهيئة الأساسية وإعادة الضبط ==== */
 *,
@@ -75,7 +75,7 @@
   position: absolute;
   width: 100%;
   height: 100%;
-  background-image: 
+  background-image:
     radial-gradient(circle at 15% 85%, rgba(255, 255, 255, 0.7) 1px, transparent 2px),
     radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.5) 1.5px, transparent 3px),
     radial-gradient(circle at 40% 70%, rgba(255, 255, 255, 0.4) 1px, transparent 2px),
@@ -86,78 +86,15 @@
   opacity: 0.25;
 }
 
-.floating-icons {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.floating-icon {
-  position: absolute;
-  display: block;
-  opacity: 0.07;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-  mask-size: contain;
-  -webkit-mask-position: center;
-  mask-position: center;
-  will-change: transform;
-}
-
-.floating-icon--dna {
-  width: 12vmax;
-  height: 12vmax;
-  top: 8%;
-  right: 8%;
-  background-color: var(--secondary);
-  -webkit-mask-image: url('/assets/icons/dna-helix-9colors.svg');
-  mask-image: url('/assets/icons/dna-helix-9colors.svg');
-  animation: floatIcon1 40s infinite alternate ease-in-out;
-}
-
-.floating-icon--cell {
-  width: 9vmax;
-  height: 9vmax;
-  bottom: 12%;
-  left: 6%;
-  background-color: var(--accent);
-  -webkit-mask-image: url('/assets/icons/cell-6colors.svg');
-  mask-image: url('/assets/icons/cell-6colors.svg');
-  animation: floatIcon2 45s infinite alternate ease-in-out;
-}
-
-.floating-icon--molecule {
-  width: 7vmax;
-  height: 7vmax;
-  top: 55%;
-  right: 20%;
-  background-color: var(--primary);
-  -webkit-mask-image: url('/assets/icons/molecule-4colors.svg');
-  mask-image: url('/assets/icons/molecule-4colors.svg');
-  animation: floatIcon3 35s infinite alternate ease-in-out;
-}
-
-.floating-icon--bacteria {
-  width: 8vmax;
-  height: 8vmax;
-  top: 22%;
-  left: 15%;
-  background-color: var(--primary-light);
-  -webkit-mask-image: url('/assets/icons/bacteria-6colors.svg');
-  mask-image: url('/assets/icons/bacteria-6colors.svg');
-  animation: floatIcon1 50s infinite alternate-reverse ease-in-out;
-}
-
 /* ==== 3. حركات الصفحات ==== */
 
-.page-enter {
-  animation: pageEnter 0.45s var(--transition-ease) forwards;
+.page-enter,
+.page-exit {
+  will-change: transform, opacity;
 }
 
 .page-exit {
-  animation: pageExit 0.35s var(--transition-ease) forwards;
+  pointer-events: none;
 }
 
 .page-enter-forward {
@@ -187,6 +124,50 @@
 }
 [dir="rtl"] .page-exit-backward {
   animation-name: slideOutRight;
+}
+
+.router-progress {
+  position: fixed;
+  inset-block-start: env(safe-area-inset-top, 0px);
+  inset-inline: 0;
+  height: 3px;
+  z-index: calc(var(--z-navbar, 1000) + 5);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s var(--transition-ease);
+}
+
+.router-progress.is-active {
+  opacity: 1;
+}
+
+.router-progress.is-done {
+  opacity: 0;
+  transition-delay: 0.15s;
+}
+
+.router-progress__bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--accent, var(--primary-light)), var(--primary-light, var(--accent)));
+  border-radius: 0 0 3px 3px;
+  transform: scaleX(0);
+  transform-origin: 100% 50%;
+  will-change: transform;
+}
+
+[dir="ltr"] .router-progress__bar {
+  transform-origin: 0 50%;
+}
+
+.router-progress.is-active .router-progress__bar {
+  animation: routerProgressGrow 8s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
+}
+
+.router-progress.is-done .router-progress__bar {
+  animation: none;
+  transform: scaleX(1);
+  transition: transform 0.2s var(--transition-ease);
 }
 
 /* ==== 4. الحركات الأساسية ==== */
@@ -459,9 +440,9 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(90deg, 
-    rgba(255,255,255,0) 0%, 
-    rgba(255,255,255,0.3) 50%, 
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0) 0%,
+    rgba(255,255,255,0.3) 50%,
     rgba(255,255,255,0) 100%);
   animation: shimmer 1.8s infinite;
   transform: translateX(-100%);
@@ -531,24 +512,14 @@
   100% { transform: translate(0, 0); }
 }
 
-@keyframes floatIcon1 {
-  0% { transform: translate(0, 0) rotate(0deg); }
-  100% { transform: translate(-6%, 6%) rotate(12deg); }
-}
-
-@keyframes floatIcon2 {
-  0% { transform: translate(0, 0) rotate(0deg); }
-  100% { transform: translate(5%, -5%) rotate(-10deg); }
-}
-
-@keyframes floatIcon3 {
-  0% { transform: translate(0, 0) rotate(0deg); }
-  100% { transform: translate(-4%, -6%) rotate(8deg); }
-}
-
 @keyframes floatSoft {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-12px); }
+}
+
+@keyframes routerProgressGrow {
+  0% { transform: scaleX(0.02); }
+  100% { transform: scaleX(0.92); }
 }
 
 @keyframes pageEnter {
@@ -779,7 +750,7 @@
 }
 
 /* ==== 11. تحسينات الأداء ==== */
-.animated-background *,
+.animated-background > *,
 .modal,
 .directing-character {
   will-change: transform, opacity;
@@ -803,7 +774,7 @@
 }
 
 [data-theme="dark"] .floating-particles {
-  background-image: 
+  background-image:
     radial-gradient(circle at 15% 85%, rgba(255, 255, 255, 0.3) 1px, transparent 2px),
     radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.2) 1.5px, transparent 3px),
     radial-gradient(circle at 40% 70%, rgba(255, 255, 255, 0.15) 1px, transparent 2px),
@@ -811,14 +782,10 @@
   opacity: 0.15;
 }
 
-[data-theme="dark"] .floating-icon {
-  opacity: 0.05;
-}
-
 [data-theme="dark"] .progress-bar-fill::after {
-  background: linear-gradient(90deg, 
-    rgba(255,255,255,0) 0%, 
-    rgba(255,255,255,0.15) 50%, 
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0) 0%,
+    rgba(255,255,255,0.15) 50%,
     rgba(255,255,255,0) 100%);
 }
 

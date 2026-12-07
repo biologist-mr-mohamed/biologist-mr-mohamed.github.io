@@ -1,8 +1,9 @@
-<!-- ====== views/dashboard/dashboard.html v8.0.0 ====== -->
+<!-- views/dashboard/dashboard.html | هيكل لوحة التحكم. | الإصدار 5.0.0 -->
+<!-- ==== views/dashboard/dashboard.html v5.0.0 ==== -->
 <div class="page-content db-root" data-page="dashboard" id="db-root">
   <h1 class="db-sr-only">لوحة التحكم - منصة بيولوجست</h1>
 
-  <!-- ====== حالة الصفحة (خطأ تهيئة) ====== -->
+  <!-- ==== حالة الصفحة (خطأ تهيئة) ==== -->
   <div class="db-state" id="db-state" role="status" aria-live="polite" hidden>
     <div class="db-spinner bio-loader bio-loader--auto" style="--bio-size:64px" aria-hidden="true"></div>
     <p class="db-state__text" id="db-state-text">جاري تحميل لوحة التحكم...</p>
@@ -13,38 +14,48 @@
 
   <div class="db-content" id="db-content">
 
-    <!-- ====== شريط انقطاع الاتصال ====== -->
+    <!-- ==== شريط انقطاع الاتصال ==== -->
     <p class="db-offline" id="db-offline" role="status" hidden>
       <i class="fas fa-wifi-slash" aria-hidden="true"></i>
       <span>لا يوجد اتصال بالإنترنت — البيانات المعروضة قد لا تكون محدّثة.</span>
     </p>
 
-    <!-- ====== رأس الصفحة ====== -->
+    <!-- ==== مسار التنقل (مطابق لباقي الصفحات) ==== -->
+    <nav class="breadcrumb-nav db-breadcrumb" aria-label="مسار التنقل">
+      <ol class="breadcrumb-list">
+        <li class="breadcrumb-item"><a href="#" class="breadcrumb-link" data-nav-target="home" aria-label="الرئيسية"><i class="fas fa-home"></i></a></li>
+        <li class="breadcrumb-item active" aria-current="page">لوحة التحكم</li>
+      </ol>
+    </nav>
+
+    <!-- ==== رأس الصفحة ==== -->
     <header class="db-header">
-      <div class="db-header__title">
-        <h2 class="db-title">
-          <i class="fas fa-gauge-high" aria-hidden="true"></i>
-          <span>لوحة التحكم</span>
-        </h2>
-        <p class="db-subtitle">
-          مرحباً بك، <strong id="db-user-name"></strong>
-          <span class="db-badge db-badge--primary" id="db-role-badge"></span>
-        </p>
-      </div>
-      <div class="db-actions">
-        <button type="button" class="db-btn db-btn--ghost" data-db-action="open-semester" data-role="teacher" hidden>
-          <i class="fas fa-calendar-alt" aria-hidden="true"></i><span>الفصل الدراسي</span>
-        </button>
-        <button type="button" class="db-btn db-btn--primary" data-db-action="add-moderator" data-role="teacher" hidden>
-          <i class="fas fa-user-plus" aria-hidden="true"></i><span>إضافة مشرف</span>
-        </button>
-        <button type="button" class="db-btn db-btn--secondary" data-db-action="refresh" id="db-refresh-btn" aria-label="تحديث بيانات لوحة التحكم">
-          <i class="fas fa-sync-alt" aria-hidden="true"></i><span>تحديث</span>
-        </button>
+      <div class="db-header__content">
+        <div class="header-title db-header__title">
+          <h2 class="page-title db-title">
+            <i class="fas fa-gauge-high db-title__icon" aria-hidden="true"></i>
+            <span>لوحة التحكم</span>
+          </h2>
+          <p class="page-subtitle db-subtitle">
+            مرحباً بك، <strong id="db-user-name"></strong>
+            <span class="db-badge db-badge--primary" id="db-role-badge"></span>
+          </p>
+        </div>
+        <div class="header-actions db-actions">
+          <button type="button" class="db-btn db-btn--ghost" data-db-action="open-semester" data-role="teacher" hidden>
+            <i class="fas fa-calendar-alt" aria-hidden="true"></i><span>الفصل الدراسي</span>
+          </button>
+          <button type="button" class="db-btn db-btn--primary" data-db-action="add-moderator" data-role="teacher" hidden>
+            <i class="fas fa-user-plus" aria-hidden="true"></i><span>إضافة مشرف</span>
+          </button>
+          <button type="button" class="db-btn db-btn--secondary" data-db-action="refresh" id="db-refresh-btn" aria-label="تحديث بيانات لوحة التحكم">
+            <i class="fas fa-sync-alt" aria-hidden="true"></i><span>تحديث</span>
+          </button>
+        </div>
       </div>
     </header>
 
-    <!-- ====== بطاقات الإحصائيات ====== -->
+    <!-- ==== بطاقات الإحصائيات ==== -->
     <section class="db-kpis" aria-labelledby="db-kpis-title">
       <h2 class="db-sr-only" id="db-kpis-title">إحصائيات سريعة</h2>
       <article class="db-kpi" data-tone="primary">
@@ -81,7 +92,7 @@
       </article>
     </section>
 
-    <!-- ====== التبويبات ====== -->
+    <!-- ==== التبويبات ==== -->
     <section class="db-tabs">
       <div class="db-tablist" role="tablist" aria-label="أقسام لوحة التحكم">
         <button type="button" class="db-tab" role="tab" id="db-tab-overview" data-tab="overview" aria-controls="db-panel-overview" aria-selected="true" tabindex="0">
@@ -107,7 +118,7 @@
 
       <div class="db-panels">
 
-        <!-- ====== نظرة عامة ====== -->
+        <!-- ==== نظرة عامة ==== -->
         <div class="db-panel" role="tabpanel" id="db-panel-overview" aria-labelledby="db-tab-overview" tabindex="0">
           <div class="db-grid">
             <article class="db-card">
@@ -154,7 +165,7 @@
           </div>
         </div>
 
-        <!-- ====== الطلاب ====== -->
+        <!-- ==== الطلاب ==== -->
         <div class="db-panel" role="tabpanel" id="db-panel-students" aria-labelledby="db-tab-students" tabindex="0" hidden>
           <div class="db-toolbar">
             <div class="db-field db-field--grow">
@@ -181,20 +192,7 @@
             <button type="button" class="db-btn db-btn--ghost db-btn--sm" data-db-action="students-reset">مسح الفلاتر</button>
           </div>
           <p class="db-count" id="db-students-count" aria-live="polite"></p>
-          <div class="db-table-wrap">
-            <table class="db-table" id="db-students-table">
-              <thead>
-                <tr>
-                  <th scope="col">الطالب</th>
-                  <th scope="col">المرحلة</th>
-                  <th scope="col">الصف</th>
-                  <th scope="col">النقاط</th>
-                  <th scope="col">الإجراءات</th>
-                </tr>
-              </thead>
-              <tbody id="db-students-body"></tbody>
-            </table>
-          </div>
+          <div class="db-students" id="db-students-list" aria-live="polite"></div>
           <nav class="db-pager" aria-label="التنقل بين صفحات الطلاب">
             <button type="button" class="db-btn db-btn--ghost db-btn--sm" data-db-action="students-prev" id="db-students-prev">السابق</button>
             <span class="db-pager__info" id="db-students-page" aria-live="polite"></span>
@@ -202,7 +200,7 @@
           </nav>
         </div>
 
-        <!-- ====== التعليقات ====== -->
+        <!-- ==== التعليقات ==== -->
         <div class="db-panel" role="tabpanel" id="db-panel-comments" aria-labelledby="db-tab-comments" tabindex="0" hidden>
           <div class="db-toolbar">
             <h3 class="db-toolbar__title">إدارة التعليقات العامة</h3>
@@ -220,7 +218,7 @@
           </div>
         </div>
 
-        <!-- ====== المشرفون ====== -->
+        <!-- ==== المشرفون ==== -->
         <div class="db-panel" role="tabpanel" id="db-panel-moderators" aria-labelledby="db-tab-moderators" tabindex="0" hidden>
           <div class="db-toolbar">
             <h3 class="db-toolbar__title">إدارة المشرفين</h3>
@@ -229,7 +227,7 @@
           <div class="db-mod-grid" id="db-moderators-list"></div>
         </div>
 
-        <!-- ====== المهملات ====== -->
+        <!-- ==== المهملات ==== -->
         <div class="db-panel" role="tabpanel" id="db-panel-trash" aria-labelledby="db-tab-trash" tabindex="0" hidden>
           <div class="db-segment" role="group" aria-label="نوع المهملات">
             <button type="button" class="db-segment__btn" data-db-action="trash-type" data-type="lessons" aria-pressed="true">الدروس</button>
@@ -251,7 +249,7 @@
           </div>
         </div>
 
-        <!-- ====== الشكاوى ====== -->
+        <!-- ==== الشكاوى ==== -->
         <div class="db-panel" role="tabpanel" id="db-panel-complaints" aria-labelledby="db-tab-complaints" tabindex="0" hidden>
           <div class="db-toolbar">
             <h3 class="db-toolbar__title">شكاوى الطلاب</h3>

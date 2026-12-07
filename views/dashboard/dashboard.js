@@ -1,6 +1,4 @@
-/**
- * 📊 views/dashboard/dashboard.js — لوحة التحكم v5.0.0
- */
+/* views/dashboard/dashboard.js | 📊 views/dashboard/dashboard.js — لوحة التحكم | الإصدار 5.0.0 */
 
 import { getCurrentUser, isTeacher, isModerator } from '../../js/core/session.js';
 import { navigateTo } from '../../js/core/router.js';
@@ -38,7 +36,7 @@ import { createAvatarElement } from '../../js/utils/avatar.js';
 
 import * as directing from '../../js/ui/directing.js';
 
-// ====== 1. الثوابت ======
+// ==== 1. الثوابت ====
 const DB = Object.freeze({
   CACHE_TTL: 2 * 60 * 1000,
   AUTO_REFRESH_MS: 5 * 60 * 1000,
@@ -88,7 +86,7 @@ const TABS = Object.freeze({
   complaints: { teacherOnly: true }
 });
 
-// ====== 2. الحالة الداخلية ======
+// ==== 2. الحالة الداخلية ====
 function createInitialState() {
   return {
     root: null,
@@ -128,7 +126,7 @@ function createInitialState() {
 let $state = createInitialState();
 let $lastInit = null;
 
-// ====== 3. دوال مساعدة عامة ======
+// ==== 3. دوال مساعدة عامة ====
 function el(tag, options = {}, children = []) {
   const node = document.createElement(tag);
   if (options.className) node.className = options.className;
@@ -214,7 +212,7 @@ function setBusy(button, busy, busyText) {
   }
 }
 
-// ====== 4. التنسيق (أرقام لاتينية كبقية المنصة) ======
+// ==== 4. التنسيق (أرقام لاتينية كبقية المنصة) ====
 const NUMBER_FORMAT = new Intl.NumberFormat('ar-u-nu-latn', { useGrouping: false });
 const RELATIVE_FORMAT = typeof Intl.RelativeTimeFormat === 'function'
   ? new Intl.RelativeTimeFormat('ar-u-nu-latn', { numeric: 'auto' })
@@ -294,7 +292,7 @@ function phoneCandidates(input) {
   return Array.from(new Set([digits, local]));
 }
 
-// ====== 5. الكاش (ذاكرة فقط — لا تخزين على القرص) ======
+// ==== 5. الكاش (ذاكرة فقط — لا تخزين على القرص) ====
 async function cached(key, loader, force = false) {
   const hit = $state.cache.get(key);
   if (!force && hit && Date.now() - hit.at < DB.CACHE_TTL) return hit.data;
@@ -321,7 +319,7 @@ function markDirty(...tabs) {
   tabs.forEach((id) => { if ($state.loaded.has(id) && id !== $state.activeTab) $state.dirty.add(id); });
 }
 
-// ====== 6. الصور الرمزية (النظام الموحّد) ======
+// ==== 6. الصور الرمزية (النظام الموحّد) ====
 function avatarFor(user, size = 'sm') {
   const slot = el('span', { className: 'db-avatar' });
   try {
@@ -348,14 +346,14 @@ function commentAvatarUser(comment) {
   };
 }
 
-// ====== 7. التنقل ======
+// ==== 7. التنقل ====
 function openProfile(id, edit = false) {
   if (id === undefined || id === null || id === '') return;
   const query = edit ? { id: String(id), edit: 'true' } : { id: String(id) };
   navigateTo('profile', { query });
 }
 
-// ====== 8. رسم الواجهة: الرأس والمؤشرات ======
+// ==== 8. رسم الواجهة: الرأس والمؤشرات ====
 function renderHeader() {
   const name = $('#db-user-name');
   if (name) name.textContent = $state.user?.full_name || $state.user?.username || '';
@@ -423,7 +421,7 @@ function showInitError(message) {
   }
 }
 
-// ====== 9. رسم الواجهة: القوائم ======
+// ==== 9. رسم الواجهة: القوائم ====
 function emptyNote(text) {
   return el('li', { className: 'db-note', text });
 }
@@ -490,7 +488,7 @@ function renderPendingComplaints(complaints) {
   ])));
 }
 
-// ====== 10. الرسوم البيانية ======
+// ==== 10. الرسوم البيانية ====
 function readPalette() {
   const styles = getComputedStyle($state.root);
   const read = (name, fallback = '') => styles.getPropertyValue(name).trim() || fallback;
@@ -694,7 +692,7 @@ function scheduleChartsRedraw() {
   }, DB.CHART_REDRAW_MS);
 }
 
-// ====== 11. تحميل التبويبات ======
+// ==== 11. تحميل التبويبات ====
 async function loadTab(id, { force = false } = {}) {
   const token = $state.token;
   try {
@@ -757,7 +755,7 @@ async function loadOverview(token, force) {
   }
 }
 
-// ====== 12. تبويب الطلاب ======
+// ==== 12. تبويب الطلاب ====
 async function loadStudents(token, force) {
   const students = await cached('students', getAllStudents, force);
   if (!isCurrent(token)) return;
@@ -785,46 +783,72 @@ function applyStudentFilters() {
   renderStudents();
 }
 
-function studentRow(student) {
-  const profileButton = el('button', {
-    className: 'db-person',
-    attrs: { type: 'button', 'data-db-action': 'open-profile', 'aria-label': `عرض ملف ${student.full_name || 'الطالب'}` },
+function studentCard(student) {
+  const uid = `db-student-${String(student.id).replace(/[^\w-]/g, '_')}`;
+  const name = student.full_name || 'بدون اسم';
+
+  const head = el('button', {
+    className: 'db-student__head',
+    attrs: { type: 'button', 'data-db-action': 'toggle-student', 'aria-expanded': 'false', 'aria-controls': uid, 'aria-label': `عرض بيانات ${name}` },
     dataset: { id: student.id }
   }, [
     avatarFor({ ...student, user_type: 'student' }),
-    el('span', { className: 'db-person__info' }, [
-      el('span', { className: 'db-person__name', text: student.full_name || 'بدون اسم' }),
-      el('span', { className: 'db-person__meta', text: `المعرّف: ${student.id}` })
-    ])
+    el('span', { className: 'db-student__name', text: name }),
+    el('i', { className: 'fas fa-chevron-down db-student__chevron', attrs: { 'aria-hidden': 'true' } })
   ]);
 
-  const actions = el('div', { className: 'db-cell-actions' }, [
+  const stat = (iconName, label, value) => el('li', { className: 'db-student__stat' }, [
+    el('span', { className: 'db-student__stat-label' }, [icon(iconName), el('span', { text: label })]),
+    el('span', { className: 'db-student__stat-value', text: value })
+  ]);
+
+  const stats = el('ul', { className: 'db-student__stats' }, [
+    stat('fa-layer-group', 'المرحلة', normalizeStage(student.stage) || '—'),
+    stat('fa-graduation-cap', 'الصف', gradeLabel(student.grade)),
+    stat('fa-star', 'النقاط', fmtNumber(student.total_score)),
+    stat('fa-fingerprint', 'المعرّف', String(student.id))
+  ]);
+
+  const actions = el('div', { className: 'db-student__actions' }, [
     el('button', { className: 'db-btn db-btn--ghost db-btn--sm', attrs: { type: 'button', 'data-db-action': 'open-profile' }, dataset: { id: student.id } }, [icon('fa-eye'), el('span', { text: 'الملف' })]),
     el('button', { className: 'db-btn db-btn--secondary db-btn--sm', attrs: { type: 'button', 'data-db-action': 'edit-student' }, dataset: { id: student.id } }, [icon('fa-user-pen'), el('span', { text: 'تعديل' })])
   ]);
 
-  return el('tr', {}, [
-    el('td', { dataset: { label: 'الطالب' } }, [profileButton]),
-    el('td', { dataset: { label: 'المرحلة' }, text: normalizeStage(student.stage) || '—' }),
-    el('td', { dataset: { label: 'الصف' }, text: gradeLabel(student.grade) }),
-    el('td', { dataset: { label: 'النقاط' }, text: fmtNumber(student.total_score) }),
-    el('td', { dataset: { label: 'الإجراءات' } }, [actions])
+  const details = el('div', { className: 'db-student__details', attrs: { id: uid, role: 'region', 'aria-label': `بيانات ${name}` } }, [
+    el('div', { className: 'db-student__details-inner' }, [stats, actions])
   ]);
+
+  return el('article', { className: 'db-student' }, [head, details]);
+}
+
+function toggleStudent(btn) {
+  const card = btn.closest('.db-student');
+  if (!card) return;
+  const open = btn.getAttribute('aria-expanded') !== 'true';
+  if (open) {
+    card.parentElement.querySelectorAll('.db-student.is-open').forEach((other) => {
+      if (other === card) return;
+      other.classList.remove('is-open');
+      other.querySelector('.db-student__head')?.setAttribute('aria-expanded', 'false');
+    });
+  }
+  card.classList.toggle('is-open', open);
+  btn.setAttribute('aria-expanded', String(open));
 }
 
 function renderStudents() {
   const s = $state.students;
-  const body = $('#db-students-body');
-  if (!body) return;
+  const list = $('#db-students-list');
+  if (!list) return;
 
   const start = (s.page - 1) * DB.STUDENTS_PAGE_SIZE;
   const pageItems = s.filtered.slice(start, start + DB.STUDENTS_PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(s.filtered.length / DB.STUDENTS_PAGE_SIZE));
 
   if (!pageItems.length) {
-    body.replaceChildren(el('tr', { className: 'db-empty-row' }, [el('td', { attrs: { colspan: '5' }, text: 'لا يوجد طلاب مطابقون' })]));
+    list.replaceChildren(el('p', { className: 'db-empty-row', text: 'لا يوجد طلاب مطابقون' }));
   } else {
-    body.replaceChildren(...pageItems.map(studentRow));
+    list.replaceChildren(...pageItems.map(studentCard));
   }
 
   const count = $('#db-students-count');
@@ -849,7 +873,7 @@ function resetStudentFilters() {
   applyStudentFilters();
 }
 
-// ====== 13. تبويب التعليقات ======
+// ==== 13. تبويب التعليقات ====
 async function loadComments(token, { more = false } = {}) {
   const c = $state.comments;
   const seq = ++c.seq;
@@ -924,7 +948,7 @@ function findComment(id) {
   return $state.comments.items.find((c) => String(c.id) === String(id));
 }
 
-// ====== 14. تبويب المشرفين ======
+// ==== 14. تبويب المشرفين ====
 async function loadModerators(token, force) {
   const list = await cached('moderators', getModeratorsList, force);
   if (!isCurrent(token)) return;
@@ -973,7 +997,7 @@ function findModerator(id) {
   return $state.moderators.find((m) => String(m.id) === String(id));
 }
 
-// ====== 15. تبويب المهملات ======
+// ==== 15. تبويب المهملات ====
 async function loadTrash(token) {
   const type = $state.trash.type;
   const items = await getTrashItems(type);
@@ -1004,7 +1028,7 @@ function renderTrash() {
   ])));
 }
 
-// ====== 16. تبويب الشكاوى ======
+// ==== 16. تبويب الشكاوى ====
 async function loadComplaints(token, force) {
   const items = await cached('complaints', () => getComplaints({ limitCount: DB.COMPLAINTS_LIMIT }), force);
   if (!isCurrent(token)) return;
@@ -1061,7 +1085,7 @@ function findComplaint(id) {
   return $state.complaints.items.find((c) => String(c.id) === String(id));
 }
 
-// ====== 17. النوافذ المنبثقة (modals.js) ======
+// ==== 17. النوافذ المنبثقة (modals.js) ====
 function resolveModalHost(instance) {
   const root = instance?.element;
   if (!root) return null;
@@ -1142,7 +1166,6 @@ function openTextModal({ title, label, placeholder, intro, initial = '', maxLeng
   });
 }
 
-// ---- نافذة إضافة مشرف (خطوتان: بحث ثم تأكيد) ----
 function openAddModeratorModal() {
   if (!$state.isTeacher) return;
   openModal({
@@ -1240,7 +1263,6 @@ function openAddModeratorModal() {
   });
 }
 
-// ---- نافذة التحكم بالفصل الدراسي ----
 function openSemesterModal() {
   if (!$state.isTeacher) return;
   openModal({
@@ -1327,7 +1349,7 @@ function buildSemesterRow(stage, grade, settings) {
   return row;
 }
 
-// ====== 18. تنفيذ الإجراءات ======
+// ==== 18. تنفيذ الإجراءات ====
 async function runAction(button, task, failureMessage) {
   setBusy(button, true);
   try {
@@ -1349,6 +1371,7 @@ const ACTIONS = {
 
   'open-profile': (btn) => openProfile(btn.dataset.id),
   'edit-student': (btn) => openProfile(btn.dataset.id, true),
+  'toggle-student': (btn) => toggleStudent(btn),
 
   'students-reset': () => resetStudentFilters(),
   'students-prev': () => { $state.students.page -= 1; applyStudentFilters(); },
@@ -1494,11 +1517,6 @@ const ACTIONS = {
       submitText: 'إرسال الرد',
       onSubmit: async (text) => {
         await replyToComplaint(complaint.id, text);
-        try {
-          await createNotification(complaint.user_id, { title: 'تم الرد على شكواك', message: text, type: 'info', sender: 'system' });
-        } catch (notifyError) {
-          console.warn('⚠️ تعذّر إرسال إشعار الرد:', notifyError);
-        }
         invalidate('complaints', 'pending');
         markDirty('overview');
         safeToast('تم إرسال الرد', 'success');
@@ -1524,7 +1542,7 @@ const ACTIONS = {
   }, 'فشل إغلاق الشكوى')
 };
 
-// ====== 19. التبويبات ======
+// ==== 19. التبويبات ====
 function visibleTabs() {
   return $$('.db-tab').filter((tab) => !tab.hidden);
 }
@@ -1570,7 +1588,7 @@ function onTabKeydown(event) {
   }
 }
 
-// ====== 20. الأحداث ======
+// ==== 20. الأحداث ====
 function onRootClick(event) {
   const tab = event.target.closest('.db-tab');
   if (tab && $state.root.contains(tab)) {
@@ -1641,7 +1659,7 @@ function bindEvents() {
   });
 }
 
-// ====== 21. التحديث ======
+// ==== 21. التحديث ====
 async function refreshAll({ silent = false, button = null } = {}) {
   if ($state.refreshing || !$state.mounted) return;
   const token = $state.token;
@@ -1681,7 +1699,7 @@ function greetOnce() {
   }
 }
 
-// ====== 22. التهيئة والتنظيف ======
+// ==== 22. التهيئة والتنظيف ====
 const VIEW_URL = new URL('dashboard.html', import.meta.url).href;
 
 function findRoot(container) {

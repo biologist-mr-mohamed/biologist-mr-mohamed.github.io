@@ -1,4 +1,4 @@
-/* طبقة API الموحدة للتعامل مع Firestore - v5.0.0 */
+/* js/core/api.js | طبقة API الموحدة للتعامل مع Firestore | الإصدار 5.0.0 */
 
 // ==== 1. الاستيراد ====
 import { initializeFirebase, getFirestoreInstance } from './firebase.js';
@@ -47,11 +47,11 @@ async function initializeApi() {
   try {
     await ensureApiInitialized();
     console.log('✅ API layer initialized successfully');
-    
+
     setTimeout(() => {
       updateLegacyUsers().catch(err => console.warn('⚠️ Legacy update skipped:', err));
     }, 3000);
-    
+
     return true;
   } catch (error) {
     console.error('❌ API initialization failed:', error);
@@ -95,7 +95,6 @@ function translateUserType(type) {
   return map[type] || 'طالب';
 }
 
-
 // ==== 4. دوال التشفير ====
 const SALT = 'biologist_salt_2024';
 
@@ -117,7 +116,6 @@ async function hashPassword(password) {
   }
 }
 
-
 function isHashedPassword(str) {
   return typeof str === 'string' && /^[a-f0-9]{64}$/i.test(str);
 }
@@ -134,7 +132,6 @@ function toCommentDate(ts) {
   return isNaN(d) ? null : d;
 }
 
-// التعديل لصاحب التعليق فقط خلال المهلة؛ المعلم والمشرف يحذفان أو يثبّتان فقط
 function canEditComment(comment, userId) {
   if (!comment || !userId) return false;
   if (comment.is_deleted) return false;
@@ -162,7 +159,6 @@ async function findCommentDocById(db, commentId) {
   if (snap.empty) throw new Error('التعليق غير موجود');
   return snap.docs[0];
 }
-
 
 // ==== 6. دوال المستخدمين ====
 async function loginUser(phone, password) {
@@ -288,6 +284,25 @@ async function checkPhoneExists(phone) {
   return !querySnapshot.empty;
 }
 
+async function resetPasswordByPhone(phone, newPassword) {
+  await ensureApiInitialized();
+  const db = getDb();
+
+  const usersRef = collection(db, COLLECTIONS.USERS);
+  const querySnapshot = await getDocs(query(usersRef, where('phone', '==', phone)));
+
+  if (querySnapshot.empty) {
+    throw new Error('رقم الهاتف غير مسجل');
+  }
+
+  const hashedPassword = await hashPassword(newPassword);
+  await updateDoc(querySnapshot.docs[0].ref, {
+    password: hashedPassword,
+    password_changed_at: serverTimestamp()
+  });
+  return true;
+}
+
 async function updateUserPreferences(userId, preferences) {
   await ensureApiInitialized();
   const db = getDb();
@@ -307,7 +322,7 @@ async function updateUserPreferences(userId, preferences) {
     }
 
     const docRef = querySnapshot.docs[0].ref;
-    const allowedFields = ['preferred_theme', 'preferred_color_theme', 'avatar_url', 'favorites', 'badges', 'avatar_job_index'];
+    const allowedFields = ['preferred_theme', 'preferred_color_theme', 'avatar_url', 'favorites', 'badges', 'avatar_job_index', 'notification_prefs', 'show_sensitive_data'];
     const updates = { last_activity: serverTimestamp() };
 
     Object.keys(preferences).forEach(key => {
@@ -416,7 +431,6 @@ async function incrementUserCommentsCount(userId) {
   }
 }
 
- 
 async function getUserById(userId) {
   await ensureApiInitialized();
   const db = getDb();
@@ -600,7 +614,6 @@ async function getAllLessons(options = {}) {
     const lessonsRef = collection(db, COLLECTIONS.LESSONS);
     let constraints = [];
 
-    // المجموعة مشتركة مع الامتحانات المرتبطة (type: 'lesson_exam') فيجب استبعادها
     constraints.push(where('type', '==', 'lesson'));
 
     const normalizedStage = normalizeStageValue(stage);
@@ -665,17 +678,15 @@ if (startAfterDoc) {
 async function getLessonsCount(options = {}) {
   await ensureApiInitialized();
   const db = getDb();
-  
+
   try {
     const { stage, grade, semester } = options;
     const constraints = [where('type', '==', 'lesson'), where('deleted_at', '==', null)];
-    
+
     if (stage) constraints.push(where('stage', '==', stage));
     if (grade !== undefined) constraints.push(where('grade', '==', safeParseInt(grade)));
     if (semester) constraints.push(where('semester', '==', semester));
-    
-    // البحث والتصنيف يعتمدان على بيانات المستخدم فلا يُفلتران على مستوى العد
-    
+
     const q = query(collection(db, COLLECTIONS.LESSONS), ...constraints);
     const snapshot = await getDocs(q);
     return snapshot.size;
@@ -684,7 +695,6 @@ async function getLessonsCount(options = {}) {
     return 0;
   }
 }
-// يتطلب فهارس مركّبة في Firestore عند أول تشغيل
 async function searchLessons(searchText, options = {}) {
   await ensureApiInitialized();
   const db = getDb();
@@ -789,8 +799,7 @@ async function getLessonById(lessonId) {
       ratings_count: Array.isArray(data.ratings) ? data.ratings.length : (data.ratings_count || 0),
       ratings: data.ratings || [],
       created_at: data.created_at,
-      
-      
+
       updated_at: data.updated_at
     };
   } catch (error) {
@@ -1044,7 +1053,7 @@ async function updateUserProgress(userId, lessonId, progress, totalTimeSpent = n
     );
 
     const querySnapshot = await getDocs(q);
-    
+
     const updateData = {
       progress: parsedProgress,
       completed: parsedProgress >= 100,
@@ -1119,9 +1128,9 @@ async function updateUserExamScore(userId, lessonId, score) {
       });
     }
 
-    await recalculateUserTotalScore(parsedUserId);
+    const totalScore = await recalculateUserTotalScore(parsedUserId);
 
-    return true;
+    return { success: true, total_score: totalScore };
   } catch (error) {
     console.error('❌ Failed to update exam score:', error.message);
     throw error;
@@ -1170,7 +1179,6 @@ async function createExam(examData, questions) {
     const examId = generateUniqueId();
     const batch = writeBatch(db);
 
-    // الامتحان ذو unit_id صريح يخص وحدة، وما عداه شامل
     const examScope = examData.exam_scope === 'unit' ? 'unit' : 'comprehensive';
     const examUnitId = (examScope === 'unit' && examData.unit_id) ? safeParseInt(examData.unit_id) : null;
 
@@ -1194,11 +1202,11 @@ async function createExam(examData, questions) {
       cover_image_url: examData.cover_image_url || '',
       deleted_at: null
     };
-    
+
     const examsRef = collection(db, COLLECTIONS.LESSONS);
     const examDocRef = doc(examsRef);
     batch.set(examDocRef, examMeta);
-    
+
     const quizzesRef = collection(db, COLLECTIONS.QUIZZES);
     questions.forEach((q, index) => {
       const questionData = {
@@ -1210,7 +1218,7 @@ async function createExam(examData, questions) {
         image_url: q.image || '',
         created_at: serverTimestamp()
       };
-      
+
       if (q.type === 'multiple_choice') {
         questionData.option_a = q.options[0] || '';
         questionData.option_b = q.options[1] || '';
@@ -1220,11 +1228,11 @@ async function createExam(examData, questions) {
       } else if (q.type === 'true_false') {
         questionData.correct = q.correct ? 'true' : 'false';
       }
-      
+
       const qDocRef = doc(quizzesRef);
       batch.set(qDocRef, questionData);
     });
-    
+
     await batch.commit();
 
     if (examUnitId) {
@@ -1234,6 +1242,13 @@ async function createExam(examData, questions) {
         console.error('⚠️ فشل تحديث عداد امتحانات الوحدة (لن يمنع نجاح الإنشاء):', countError.message);
       }
     }
+
+    notifyContentAudience('exam', {
+      id: examId,
+      title: examMeta.title,
+      stage: examMeta.stage,
+      grade: examMeta.grade
+    }, getCurrentUser());
 
     console.log(`✅ Exam created with ID: ${examId}`);
     return examId;
@@ -1250,13 +1265,13 @@ async function updateExam(examId, examData, questions) {
 
   try {
     const batch = writeBatch(db);
-    
+
     const examsRef = collection(db, COLLECTIONS.LESSONS);
     const examQuery = query(examsRef, where('id', '==', parsedExamId), where('type', '==', 'exam'));
     const examSnapshot = await getDocs(examQuery);
-    
+
     if (examSnapshot.empty) throw new Error('الامتحان غير موجود');
-    
+
     const examDoc = examSnapshot.docs[0];
     const examRef = examDoc.ref;
     const oldUnitId = examDoc.data().unit_id ?? null;
@@ -1278,14 +1293,14 @@ async function updateExam(examId, examData, questions) {
       updated_at: serverTimestamp()
     };
     if (examData.cover_image_url !== undefined) updates.cover_image_url = examData.cover_image_url;
-    
+
     batch.update(examRef, updates);
-    
+
     const quizzesRef = collection(db, COLLECTIONS.QUIZZES);
     const oldQuestionsQuery = query(quizzesRef, where('exam_id', '==', parsedExamId));
     const oldQuestionsSnapshot = await getDocs(oldQuestionsQuery);
     oldQuestionsSnapshot.docs.forEach(doc => batch.delete(doc.ref));
-    
+
     questions.forEach((q, index) => {
       const questionData = {
         id: generateUniqueId() + index,
@@ -1296,7 +1311,7 @@ async function updateExam(examId, examData, questions) {
         image_url: q.image || '',
         created_at: serverTimestamp()
       };
-      
+
       if (q.type === 'multiple_choice') {
         questionData.option_a = q.options[0] || '';
         questionData.option_b = q.options[1] || '';
@@ -1306,11 +1321,11 @@ async function updateExam(examId, examData, questions) {
       } else if (q.type === 'true_false') {
         questionData.correct = q.correct ? 'true' : 'false';
       }
-      
+
       const qDocRef = doc(quizzesRef);
       batch.set(qDocRef, questionData);
     });
-    
+
     await batch.commit();
 
     if (oldUnitId !== newUnitId) {
@@ -1339,12 +1354,12 @@ async function deleteExam(examId, softDelete = true) {
     const examsRef = collection(db, COLLECTIONS.LESSONS);
     const examQuery = query(examsRef, where('id', '==', parsedExamId), where('type', '==', 'exam'));
     const examSnapshot = await getDocs(examQuery);
-    
+
     if (examSnapshot.empty) throw new Error('الامتحان غير موجود');
-    
+
     const examDoc = examSnapshot.docs[0];
     const examUnitId = examDoc.data().unit_id ?? null;
-    
+
     if (softDelete) {
       await updateDoc(examDoc.ref, {
         deleted_at: serverTimestamp(),
@@ -1424,7 +1439,7 @@ async function getExams(options = {}) {
 
     const examsRef = collection(db, COLLECTIONS.LESSONS);
     let constraints = [where('type', '==', 'exam')];
-    
+
     if (!includeDeleted) {
       constraints.push(where('deleted_at', '==', null));
     }
@@ -1458,7 +1473,6 @@ async function getExams(options = {}) {
 
     querySnapshot.forEach((doc) => {
       const data = doc.data();
-      // الامتحانات القديمة بلا unit_id/exam_scope تُعامل كـ "شامل" بدل أن تختفي
       const unitId = data.unit_id ?? null;
       const examScope = data.exam_scope || (unitId ? 'unit' : 'comprehensive');
 
@@ -1499,16 +1513,16 @@ async function getExamFullData(examId) {
     const examsRef = collection(db, COLLECTIONS.LESSONS);
     const examQuery = query(examsRef, where('id', '==', parsedExamId), where('type', '==', 'exam'));
     const examSnapshot = await getDocs(examQuery);
-    
+
     if (examSnapshot.empty) return null;
-    
+
     const examDoc = examSnapshot.docs[0];
     const examData = examDoc.data();
-    
+
     const quizzesRef = collection(db, COLLECTIONS.QUIZZES);
     const questionsQuery = query(quizzesRef, where('exam_id', '==', parsedExamId), orderBy('id', 'asc'));
     const questionsSnapshot = await getDocs(questionsQuery);
-    
+
     const questions = [];
     questionsSnapshot.forEach((doc) => {
       const q = doc.data();
@@ -1519,17 +1533,17 @@ async function getExamFullData(examId) {
         image: q.image_url || '',
         difficulty: q.difficulty_level || 'easy'
       };
-      
+
       if (q.question_type === 'multiple_choice') {
         questionObj.options = [q.option_a, q.option_b, q.option_c, q.option_d].filter(opt => opt !== undefined);
         questionObj.correct = q.correct.charCodeAt(0) - 97;
       } else if (q.question_type === 'true_false') {
         questionObj.correct = q.correct === 'true';
       }
-      
+
       questions.push(questionObj);
     });
-    
+
     const unitId = examData.unit_id ?? null;
     const examScope = examData.exam_scope || (unitId ? 'unit' : 'comprehensive');
 
@@ -1565,41 +1579,41 @@ async function moveExam(examId, direction) {
     const currentQuery = query(examsRef, where('id', '==', parsedExamId), where('type', '==', 'exam'));
     const currentSnapshot = await getDocs(currentQuery);
     if (currentSnapshot.empty) throw new Error('الامتحان غير موجود');
-    
+
     const currentDoc = currentSnapshot.docs[0];
     const currentData = currentDoc.data();
     const currentOrder = currentData.order || 0;
-    
+
     const filters = {
       stage: currentData.stage,
       grade: currentData.grade,
       semester: currentData.semester
     };
     const allExams = await getExams({ ...filters, limit: 100 });
-    
+
     allExams.sort((a, b) => a.order - b.order);
     const currentIndex = allExams.findIndex(e => e.id === parsedExamId);
-    
+
     let swapExam = null;
     if (direction === 'up' && currentIndex > 0) {
       swapExam = allExams[currentIndex - 1];
     } else if (direction === 'down' && currentIndex < allExams.length - 1) {
       swapExam = allExams[currentIndex + 1];
     }
-    
+
     if (!swapExam) return false;
-    
+
     const batch = writeBatch(db);
-    
+
     const currentRef = currentDoc.ref;
     batch.update(currentRef, { order: swapExam.order, updated_at: serverTimestamp() });
-    
+
     const swapQuery = query(examsRef, where('id', '==', swapExam.id), where('type', '==', 'exam'));
     const swapSnapshot = await getDocs(swapQuery);
     if (!swapSnapshot.empty) {
       batch.update(swapSnapshot.docs[0].ref, { order: currentOrder, updated_at: serverTimestamp() });
     }
-    
+
     await batch.commit();
     console.log(`✅ Exam ${examId} moved ${direction}`);
     return true;
@@ -1615,7 +1629,6 @@ async function addComment(commentData) {
   const db = getDb();
 
   try {
-    // الهوية من الجلسة وليس من معطيات الواجهة
     const currentUser = requireCommentUser();
     const text = String(commentData.comment || '').trim();
     if (!text) throw new Error('نص التعليق فارغ');
@@ -1625,14 +1638,15 @@ async function addComment(commentData) {
     const userId = safeParseInt(currentUser.id);
     const parentId = commentData.parentId ? safeParseInt(commentData.parentId) : null;
 
-    // الردود بمستوى واحد فقط مع التأكد من وجود التعليق الأب
     let parentRef = null;
+    let parentAuthorId = null;
     if (parentId) {
       const parentDoc = await findCommentDocById(db, parentId);
       const parentData = parentDoc.data();
       if (parentData.is_deleted) throw new Error('لا يمكن الرد على تعليق محذوف');
       if (parentData.parent_id) throw new Error('الردود على الردود غير مسموحة');
       parentRef = parentDoc.ref;
+      parentAuthorId = safeParseInt(parentData.user_id);
     }
 
     const newComment = {
@@ -1658,6 +1672,19 @@ async function addComment(commentData) {
     if (parentRef) await updateDoc(parentRef, { replies_count: increment(1) });
 
     if (userId) await incrementUserCommentsCount(userId);
+
+    if (parentAuthorId) {
+      runNotificationTask(() => upsertGroupedNotification({
+        userId: parentAuthorId,
+        groupKey: `reply_${parentId}`,
+        type: 'comment',
+        title: 'رد جديد على تعليقك',
+        message: notificationSnippet(text),
+        actor: buildNotificationActor(currentUser),
+        sender: currentUser.user_type,
+        related_id: parentId
+      }), 'comment');
+    }
 
     console.log(`✅ Comment added with ID: ${newComment.id}`);
     return newComment.id;
@@ -1812,7 +1839,6 @@ async function enrichCommentWithUserData(doc, userCache = null) {
   };
 }
 
-// الأحدث أولاً حتى يظهر الرد الجديد فور إرساله
 async function getCommentReplies(commentId, limit = 5, startAfterDoc = null) {
   await ensureApiInitialized();
   const db = getDb();
@@ -1851,7 +1877,6 @@ async function toggleCommentLike(commentId, userId) {
   const db = getDb();
 
   try {
-    // الإعجاب يُنسب لصاحب الجلسة الحالية
     const currentUser = requireCommentUser();
     if (String(currentUser.id) !== String(userId)) throw new Error('هوية المستخدم غير مطابقة');
 
@@ -1870,11 +1895,15 @@ async function toggleCommentLike(commentId, userId) {
     if (commentSnap.empty) throw new Error('التعليق غير موجود');
     const commentRef = commentSnap.docs[0].ref;
 
+    const likeMeta = { authorId: null, text: '', liked: false };
+
     await runTransaction(db, async (transaction) => {
       const commentDoc = await transaction.get(commentRef);
       if (!commentDoc.exists) throw new Error('التعليق غير موجود');
 
       const likedBy = commentDoc.data().liked_by || [];
+      likeMeta.authorId = safeParseInt(commentDoc.data().user_id);
+      likeMeta.text = commentDoc.data().comment || '';
 
       let userLikesDelta = 0;
 
@@ -1892,6 +1921,8 @@ async function toggleCommentLike(commentId, userId) {
         userLikesDelta = 1;
       }
 
+      likeMeta.liked = userLikesDelta > 0;
+
       if (userLikesDelta !== 0) {
         transaction.update(userRef, {
           likes_given: increment(userLikesDelta),
@@ -1899,6 +1930,20 @@ async function toggleCommentLike(commentId, userId) {
         });
       }
     });
+
+    if (likeMeta.authorId) {
+      runNotificationTask(() => upsertGroupedNotification({
+        userId: likeMeta.authorId,
+        groupKey: `like_${parsedCommentId}`,
+        type: 'like',
+        title: 'إعجاب جديد على تعليقك',
+        message: notificationSnippet(likeMeta.text),
+        actor: buildNotificationActor(currentUser),
+        sender: currentUser.user_type,
+        related_id: parsedCommentId,
+        remove: !likeMeta.liked
+      }), 'like');
+    }
 
     return true;
   } catch (error) {
@@ -1960,7 +2005,6 @@ async function softDeleteComment(commentId) {
     throw error;
   }
 }
-
 
 // ==== 13. إدارة التعليقات المتقدمة ====
 async function updateComment(commentId, newText) {
@@ -2066,6 +2110,137 @@ async function addTestimonial(commentData) {
 }
 
 // ==== 14. دوال الإشعارات ====
+const NOTIFICATION_LIMITS = Object.freeze({
+  PAGE: 50,
+  MAX_PAGE: 500,
+  BATCH: 450,
+  RETENTION_MS: 7_776_000_000,
+  ACTORS_MAX: 200,
+  SNIPPET_MAX: 90
+});
+
+const NOTIFICATION_TYPES = Object.freeze([
+  'success', 'info', 'warning', 'alert', 'exam', 'lesson', 'comment', 'like', 'complaint', 'system'
+]);
+const NOTIFICATION_SENDERS = Object.freeze(['system', 'student', 'moderator', 'teacher']);
+const NOTIFICATION_STAGE_ALIASES = Object.freeze([['إعدادي', 'preparatory'], ['ثانوي', 'secondary']]);
+const MIN_VALID_CLOCK_MS = 1_767_225_600_000;
+
+function isClockTrusted() {
+  return Date.now() >= MIN_VALID_CLOCK_MS;
+}
+
+function clampNotificationLimit(value) {
+  const parsed = safeParseInt(value, NOTIFICATION_LIMITS.PAGE);
+  return Math.min(Math.max(parsed, 1), NOTIFICATION_LIMITS.MAX_PAGE);
+}
+
+function normalizeNotificationType(type) {
+  return NOTIFICATION_TYPES.includes(type) ? type : 'info';
+}
+
+function normalizeNotificationSender(sender) {
+  return NOTIFICATION_SENDERS.includes(sender) ? sender : 'system';
+}
+
+function notificationSnippet(text) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  return clean.length > NOTIFICATION_LIMITS.SNIPPET_MAX
+    ? `${clean.slice(0, NOTIFICATION_LIMITS.SNIPPET_MAX)}…`
+    : clean;
+}
+
+function notificationExpiry() {
+  return Timestamp.fromMillis(Date.now() + NOTIFICATION_LIMITS.RETENTION_MS);
+}
+
+function buildNotificationActor(user) {
+  if (!user || !user.id) return null;
+  return {
+    id: safeParseInt(user.id),
+    name: user.full_name || user.username || '',
+    user_type: ['student', 'moderator', 'teacher'].includes(user.user_type) ? user.user_type : 'student',
+    gender: user.gender === 'female' ? 'female' : 'male',
+    avatar_job_index: user.avatar_job_index ?? null,
+    is_verified: user.is_verified !== false,
+    total_score: safeParseInt(user.total_score)
+  };
+}
+
+function mapNotificationDoc(snapshot) {
+  const data = snapshot.data({ serverTimestamps: 'estimate' });
+  return {
+    docId: snapshot.id,
+    id: data.id,
+    user_id: data.user_id,
+    title: data.title,
+    message: data.message,
+    read: data.read === true,
+    type: data.type || 'info',
+    created_at: data.created_at,
+    sender: data.sender || 'system',
+    related_lesson: data.related_lesson || 0,
+    related_exam: data.related_exam || 0,
+    related_id: data.related_id || null,
+    actor: data.actor || null,
+    actors: Array.isArray(data.actors) ? data.actors : [],
+    group_key: data.group_key || null
+  };
+}
+
+function buildUserNotificationsQuery(db, userId, { limit, since = null } = {}) {
+  const constraints = [where('user_id', '==', safeParseInt(userId))];
+  if (since && isClockTrusted()) constraints.push(where('created_at', '>=', Timestamp.fromMillis(since)));
+  constraints.push(orderBy('created_at', 'desc'), firestoreLimit(clampNotificationLimit(limit)));
+  return query(collection(db, COLLECTIONS.NOTIFICATIONS), ...constraints);
+}
+
+async function commitInBatches(items, apply) {
+  const db = getDb();
+  for (const part of chunkList(items, NOTIFICATION_LIMITS.BATCH)) {
+    const batch = writeBatch(db);
+    part.forEach((item) => apply(batch, item));
+    await batch.commit();
+  }
+}
+
+function notificationRefs(ids) {
+  const db = getDb();
+  return [...new Set((ids || []).filter((id) => typeof id === 'string' && id))]
+    .map((id) => doc(db, COLLECTIONS.NOTIFICATIONS, id));
+}
+
+function buildNotificationBase(userId, fields = {}) {
+  const notification = {
+    id: generateUniqueId(),
+    user_id: safeParseInt(userId),
+    title: fields.title || '',
+    message: fields.message || '',
+    type: normalizeNotificationType(fields.type),
+    read: false,
+    created_at: serverTimestamp(),
+    expire_at: notificationExpiry(),
+    sender: normalizeNotificationSender(fields.sender),
+    actor: fields.actor || null
+  };
+  if (fields.related_exam !== undefined && fields.related_exam !== null) {
+    notification.related_exam = safeParseInt(fields.related_exam);
+  }
+  if (fields.related_lesson !== undefined && fields.related_lesson !== null) {
+    notification.related_lesson = safeParseInt(fields.related_lesson);
+  }
+  if (fields.related_id !== undefined && fields.related_id !== null) {
+    notification.related_id = fields.related_id;
+  }
+  return notification;
+}
+
+function runNotificationTask(task, label) {
+  Promise.resolve()
+    .then(task)
+    .catch((error) => console.warn(`⚠️ تعذّر إرسال إشعار (${label}):`, error?.message || error));
+}
+
 async function createNotification(userId, {
   title,
   message,
@@ -2073,30 +2248,17 @@ async function createNotification(userId, {
   related_exam,
   related_lesson,
   related_id,
-  sender = 'system'
+  sender = 'system',
+  actor = null
 }) {
   await ensureApiInitialized();
   const db = getDb();
 
   try {
-    const notification = {
-      id: generateUniqueId(),
-      user_id: safeParseInt(userId),
-      title: title || '',
-      message: message || '',
-      type: type,
-      read: false,
-      created_at: serverTimestamp(),
-      sender: sender
-    };
-
-    if (related_exam !== undefined) notification.related_exam = safeParseInt(related_exam);
-    if (related_lesson !== undefined) notification.related_lesson = safeParseInt(related_lesson);
-    if (related_id !== undefined) notification.related_id = related_id;
-
-    const notificationsRef = collection(db, COLLECTIONS.NOTIFICATIONS);
-    await addDoc(notificationsRef, notification);
-    console.log(`✅ Notification created for user ${userId}, ID: ${notification.id}`);
+    const notification = buildNotificationBase(userId, {
+      title, message, type, related_exam, related_lesson, related_id, sender, actor
+    });
+    await addDoc(collection(db, COLLECTIONS.NOTIFICATIONS), notification);
     return notification.id;
   } catch (error) {
     console.error('❌ Failed to create notification:', error.message);
@@ -2104,42 +2266,59 @@ async function createNotification(userId, {
   }
 }
 
-async function getUserNotifications(userId) {
+async function getUserNotifications(userId, options = {}) {
   await ensureApiInitialized();
-  const db = getDb();
 
   try {
-    const notificationsRef = collection(db, COLLECTIONS.NOTIFICATIONS);
-    const q = query(
-      notificationsRef,
-      where('user_id', '==', safeParseInt(userId)),
-      orderBy('created_at', 'desc'),
-      firestoreLimit(50)
-    );
-
-    const querySnapshot = await getDocs(q);
-    const notifications = [];
-
-    querySnapshot.forEach((doc) => {
-      const data = doc.data();
-      notifications.push({
-        docId: doc.id,
-        id: data.id,
-        user_id: data.user_id,
-        title: data.title,
-        message: data.message,
-        read: data.read || false,
-        type: data.type || 'info',
-        created_at: data.created_at,
-        sender: data.sender || 'system',
-        related_lesson: data.related_lesson || 0,
-        related_exam: data.related_exam || 0,
-        related_id: data.related_id || null
-      });
-    });
-    return notifications;
+    const snapshot = await getDocs(buildUserNotificationsQuery(getDb(), userId, options));
+    return snapshot.docs.map(mapNotificationDoc);
   } catch (error) {
     console.error('❌ Failed to get notifications:', error.message);
+    throw error;
+  }
+}
+
+function subscribeToUserNotifications(userId, onData, onError, options = {}) {
+  const pageLimit = clampNotificationLimit(options.limit);
+  const since = options.since ?? Date.now() - NOTIFICATION_LIMITS.RETENTION_MS;
+  let unsubscribe = null;
+  let cancelled = false;
+
+  ensureApiInitialized()
+    .then(() => {
+      if (cancelled) return;
+      const q = buildUserNotificationsQuery(getDb(), userId, { limit: pageLimit, since });
+      unsubscribe = onSnapshot(
+        q,
+        (snapshot) => onData(snapshot.docs.map(mapNotificationDoc), {
+          truncated: snapshot.size >= pageLimit,
+          fromCache: snapshot.metadata.fromCache
+        }),
+        (error) => onError?.(error)
+      );
+    })
+    .catch((error) => { if (!cancelled) onError?.(error); });
+
+  return () => {
+    cancelled = true;
+    if (unsubscribe) unsubscribe();
+    unsubscribe = null;
+  };
+}
+
+async function getUnreadNotificationsCount(userId) {
+  await ensureApiInitialized();
+
+  try {
+    const q = query(
+      collection(getDb(), COLLECTIONS.NOTIFICATIONS),
+      where('user_id', '==', safeParseInt(userId)),
+      where('read', '==', false)
+    );
+    const snapshot = await getCountFromServer(q);
+    return snapshot.data().count;
+  } catch (error) {
+    console.error('❌ Failed to count unread notifications:', error.message);
     throw error;
   }
 }
@@ -2154,7 +2333,8 @@ async function sendNotification(notificationData) {
       related_exam: notificationData.relatedExam,
       related_lesson: notificationData.relatedLesson,
       related_id: notificationData.relatedId,
-      sender: notificationData.sender || 'system'
+      sender: notificationData.sender || 'system',
+      actor: notificationData.actor || null
     }
   );
 }
@@ -2164,42 +2344,125 @@ async function sendBulkNotifications(userIds, notificationData) {
   const db = getDb();
 
   try {
-    const batch = writeBatch(db);
+    const recipients = [...new Set((userIds || []).map((id) => safeParseInt(id, NaN)).filter(Number.isFinite))];
     const notificationsRef = collection(db, COLLECTIONS.NOTIFICATIONS);
 
-    userIds.forEach(userId => {
-      const newNotification = {
-        id: generateUniqueId(),
-        user_id: safeParseInt(userId),
-        title: notificationData.title || '',
-        message: notificationData.message || '',
-        type: notificationData.type || 'info',
-        read: false,
-        created_at: serverTimestamp(),
-        sender: notificationData.sender || 'system'
-      };
-
-      if (notificationData.relatedLesson !== undefined) {
-        newNotification.related_lesson = safeParseInt(notificationData.relatedLesson);
-      }
-      if (notificationData.relatedExam !== undefined) {
-        newNotification.related_exam = safeParseInt(notificationData.relatedExam);
-      }
-      if (notificationData.relatedId !== undefined) {
-        newNotification.related_id = notificationData.relatedId;
-      }
-
-      const docRef = doc(notificationsRef);
-      batch.set(docRef, newNotification);
+    await commitInBatches(recipients, (batch, userId) => {
+      const newNotification = buildNotificationBase(userId, {
+        title: notificationData.title,
+        message: notificationData.message,
+        type: notificationData.type,
+        sender: notificationData.sender,
+        actor: notificationData.actor,
+        related_lesson: notificationData.relatedLesson,
+        related_exam: notificationData.relatedExam,
+        related_id: notificationData.relatedId
+      });
+      batch.set(doc(notificationsRef), newNotification);
     });
 
-    await batch.commit();
-    console.log(`✅ Bulk notifications sent to ${userIds.length} users`);
     return true;
   } catch (error) {
     console.error('❌ Failed to send bulk notifications:', error.message);
     throw error;
   }
+}
+
+async function upsertGroupedNotification({
+  userId,
+  groupKey,
+  type,
+  title,
+  message,
+  actor,
+  sender,
+  related_id,
+  related_lesson,
+  related_exam,
+  remove = false
+}) {
+  await ensureApiInitialized();
+  const db = getDb();
+  const recipient = safeParseInt(userId);
+  const actorId = actor?.id ?? null;
+  if (!recipient || !groupKey || actorId === null || recipient === actorId) return false;
+
+  const safeKey = String(groupKey).replace(/[^\w-]/g, '_');
+  const ref = doc(db, COLLECTIONS.NOTIFICATIONS, `g_${recipient}_${safeKey}`);
+
+  return runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(ref);
+    const current = snap.exists() ? snap.data() : null;
+    const actors = Array.isArray(current?.actors) ? current.actors : [];
+
+    if (remove) {
+      if (!current || !actors.includes(actorId)) return false;
+      const rest = actors.filter((id) => id !== actorId);
+      if (rest.length) transaction.update(ref, { actors: rest });
+      else transaction.delete(ref);
+      return true;
+    }
+
+    if (current && actors.includes(actorId)) return false;
+
+    transaction.set(ref, {
+      ...buildNotificationBase(recipient, {
+        title, message, type, sender, actor, related_id, related_lesson, related_exam
+      }),
+      actors: [...actors, actorId].slice(-NOTIFICATION_LIMITS.ACTORS_MAX),
+      group_key: String(groupKey)
+    });
+    return true;
+  });
+}
+
+function notificationStageValues(stage) {
+  const group = NOTIFICATION_STAGE_ALIASES.find((pair) => pair.includes(stage));
+  if (group) return [...group];
+  return stage ? [stage] : [];
+}
+
+function notificationGradeValues(grade) {
+  const parsed = safeParseInt(grade, NaN);
+  return Number.isFinite(parsed) ? [parsed, String(parsed)] : [];
+}
+
+async function getTargetStudentIds({ stage, grade }, excludeId = null) {
+  const constraints = [where('user_type', '==', 'student')];
+  const stages = notificationStageValues(stage);
+  const grades = notificationGradeValues(grade);
+  if (stages.length) constraints.push(where('stage', 'in', stages));
+  if (grades.length) constraints.push(where('grade', 'in', grades));
+
+  const snapshot = await getDocs(query(collection(getDb(), COLLECTIONS.USERS), ...constraints));
+  return snapshot.docs
+    .map((d) => safeParseInt(d.data().id, NaN))
+    .filter((id) => Number.isFinite(id) && id !== safeParseInt(excludeId, NaN));
+}
+
+async function getTeacherIds() {
+  const snapshot = await getDocs(
+    query(collection(getDb(), COLLECTIONS.USERS), where('user_type', '==', 'teacher'))
+  );
+  return snapshot.docs.map((d) => safeParseInt(d.data().id, NaN)).filter(Number.isFinite);
+}
+
+function notifyContentAudience(kind, item, user) {
+  runNotificationTask(async () => {
+    await ensureApiInitialized();
+    const recipients = await getTargetStudentIds(item, user?.id);
+    if (!recipients.length) return;
+    const isExam = kind === 'exam';
+    await sendBulkNotifications(recipients, {
+      title: isExam ? 'امتحان جديد' : 'درس جديد',
+      message: notificationSnippet(item.title),
+      type: kind,
+      sender: user?.user_type,
+      actor: buildNotificationActor(user),
+      relatedLesson: isExam ? undefined : item.id,
+      relatedExam: isExam ? item.id : undefined
+    });
+  }, kind);
 }
 
 async function markNotificationRead(notificationDocId) {
@@ -2212,6 +2475,36 @@ async function markNotificationRead(notificationDocId) {
     return true;
   } catch (error) {
     console.error('❌ Failed to mark notification as read:', error.message);
+    throw error;
+  }
+}
+
+async function markNotificationsRead(notificationDocIds) {
+  await ensureApiInitialized();
+
+  try {
+    await commitInBatches(notificationRefs(notificationDocIds), (batch, ref) => batch.update(ref, { read: true }));
+    return true;
+  } catch (error) {
+    console.error('❌ Failed to mark notifications as read:', error.message);
+    throw error;
+  }
+}
+
+async function markAllNotificationsRead(userId) {
+  await ensureApiInitialized();
+
+  try {
+    const q = query(
+      collection(getDb(), COLLECTIONS.NOTIFICATIONS),
+      where('user_id', '==', safeParseInt(userId)),
+      where('read', '==', false)
+    );
+    const snapshot = await getDocs(q);
+    await commitInBatches(snapshot.docs.map((d) => d.ref), (batch, ref) => batch.update(ref, { read: true }));
+    return true;
+  } catch (error) {
+    console.error('❌ Failed to mark all notifications as read:', error.message);
     throw error;
   }
 }
@@ -2230,21 +2523,57 @@ async function deleteNotification(notificationDocId) {
   }
 }
 
-async function clearAllUserNotifications(userId) {
+async function deleteNotifications(notificationDocIds) {
   await ensureApiInitialized();
-  const db = getDb();
 
   try {
-    const notificationsRef = collection(db, COLLECTIONS.NOTIFICATIONS);
-    const q = query(notificationsRef, where('user_id', '==', safeParseInt(userId)));
-    const snapshot = await getDocs(q);
+    await commitInBatches(notificationRefs(notificationDocIds), (batch, ref) => batch.delete(ref));
+    return true;
+  } catch (error) {
+    console.error('❌ Failed to delete notifications:', error.message);
+    throw error;
+  }
+}
 
-    const batch = writeBatch(db);
-    snapshot.docs.forEach(doc => batch.delete(doc.ref));
-    await batch.commit();
+async function clearAllUserNotifications(userId) {
+  await ensureApiInitialized();
+
+  try {
+    const q = query(
+      collection(getDb(), COLLECTIONS.NOTIFICATIONS),
+      where('user_id', '==', safeParseInt(userId))
+    );
+    const snapshot = await getDocs(q);
+    await commitInBatches(snapshot.docs.map((d) => d.ref), (batch, ref) => batch.delete(ref));
     return true;
   } catch (error) {
     console.error('❌ Failed to clear notifications:', error.message);
+    throw error;
+  }
+}
+
+async function purgeExpiredNotifications(userId) {
+  await ensureApiInitialized();
+  if (!isClockTrusted()) return 0;
+
+  try {
+    const cutoff = Timestamp.fromMillis(Date.now() - NOTIFICATION_LIMITS.RETENTION_MS);
+    const q = query(
+      collection(getDb(), COLLECTIONS.NOTIFICATIONS),
+      where('user_id', '==', safeParseInt(userId)),
+      where('created_at', '<', cutoff),
+      orderBy('created_at', 'desc'),
+      firestoreLimit(NOTIFICATION_LIMITS.BATCH)
+    );
+    const snapshot = await getDocs(q);
+    if (snapshot.empty) return 0;
+
+    const batch = writeBatch(getDb());
+    snapshot.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+    return snapshot.size;
+  } catch (error) {
+    console.error('❌ Failed to purge expired notifications:', error.message);
     throw error;
   }
 }
@@ -2388,7 +2717,6 @@ async function checkDatabaseCompatibility() {
 }
 
 // ==== 17. إعدادات الفصل الدراسي الظاهر للطلاب ====
-// المصدر الوحيد لما يراه الطالب من فصل دراسي، منفصل عن سياق تصفح المعلم
 const DEFAULT_ACTIVE_SEMESTER = 'أول';
 let semesterSettingsCache = null;
 let semesterSettingsCacheAt = 0;
@@ -2420,7 +2748,6 @@ async function getSemesterSettings(forceRefresh = false) {
     return settings;
   } catch (error) {
     console.error('❌ Failed to get semester settings:', error.message);
-    // عند فشل الشبكة نرجع آخر كاش معروف بدل كسر الصفحة
     return semesterSettingsCache || [];
   }
 }
@@ -2638,8 +2965,7 @@ async function createLesson(lessonData) {
       created_at: serverTimestamp(),
       updated_at: serverTimestamp(),
       order: lessonData.order || 0,
-      
-      
+
       deleted_at: null
     };
 
@@ -2649,6 +2975,13 @@ async function createLesson(lessonData) {
     if (newLesson.unit_id) {
       await incrementUnitLessonsCount(newLesson.unit_id, 1);
     }
+
+    notifyContentAudience('lesson', {
+      id: lessonId,
+      title: newLesson.title,
+      stage: newLesson.stage,
+      grade: newLesson.grade
+    }, getCurrentUser());
 
     console.log(`✅ Lesson created with ID: ${lessonId}`);
     return lessonId;
@@ -2684,7 +3017,7 @@ async function updateLesson(lessonId, lessonData) {
       pdf_url: lessonData.pdf_url || '',
       cover_image_url: lessonData.cover_image_url || '',
       duration: safeParseInt(lessonData.duration, 0),
-      
+
       updated_at: serverTimestamp()
     };
 
@@ -2760,8 +3093,7 @@ async function getLessonFullData(lessonId) {
       pdf_url: data.pdf_url || '',
       cover_image_url: data.cover_image_url || '',
       description: data.description || '',
-      
-      
+
       duration: data.duration || 0
     };
   } catch (error) {
@@ -2890,7 +3222,6 @@ async function moveLesson(lessonId, direction) {
 const currentOrder = currentData.order !== undefined ? currentData.order : 0;
 const unitId = currentData.unit_id;
 
-// الدرس بلا وحدة لا يُحرَّك لأن ترتيبه عام
 if (!unitId) {
   console.warn(`⚠️ لا يمكن تحريك درس بدون وحدة: ${lessonId}`);
   return false;
@@ -3005,7 +3336,6 @@ async function getUserExamResultsMap(userId) {
       const data = doc.data();
       const examId = data.exam_id;
       const existing = map[examId];
-      // عند تكرار الامتحان نحتفظ بأعلى نتيجة
       if (!existing || safeParseInt(data.score, 0) > safeParseInt(existing.score, 0)) {
         map[examId] = {
           score: data.score || 0,
@@ -3181,7 +3511,6 @@ async function restoreTrashItem(type, id) {
     const docRef = snapshot.docs[0].ref;
     await updateDoc(docRef, { deleted_at: null, updated_at: serverTimestamp() });
 
-    // امتحان الوحدة المسترجع من المهملات يُحتسب في عداد الوحدة (مقابل خصمه عند النقل)
     if (type === 'exam') {
       const examUnitId = snapshot.docs[0].data().unit_id ?? null;
       if (examUnitId) {
@@ -3359,6 +3688,21 @@ async function createComplaint({ userId, fullName, comment }) {
       replied_at: null
     };
     await addDoc(complaintsRef, newComplaint);
+
+    const complainant = getCurrentUser();
+    runNotificationTask(async () => {
+      const teacherIds = await getTeacherIds();
+      if (!teacherIds.length) return;
+      await sendBulkNotifications(teacherIds, {
+        title: 'شكوى جديدة',
+        message: notificationSnippet(newComplaint.comment),
+        type: 'complaint',
+        sender: 'student',
+        actor: buildNotificationActor(complainant),
+        relatedId: newComplaint.id
+      });
+    }, 'complaint');
+
     console.log(`✅ Complaint created with ID: ${newComplaint.id}`);
     return newComplaint.id;
   } catch (error) {
@@ -3388,12 +3732,25 @@ async function replyToComplaint(complaintId, reply) {
   const snapshot = await getDocs(q);
   if (snapshot.empty) throw new Error('الشكوى غير موجودة');
   const docRef = snapshot.docs[0].ref;
+  const complaintOwnerId = safeParseInt(snapshot.docs[0].data().user_id);
   await updateDoc(docRef, {
     reply,
     status: 'resolved',
     replied_at: serverTimestamp(),
     updated_at: serverTimestamp()
   });
+
+  if (complaintOwnerId) {
+    const replier = getCurrentUser();
+    runNotificationTask(() => createNotification(complaintOwnerId, {
+      title: 'تم الرد على شكواك',
+      message: notificationSnippet(reply),
+      type: 'complaint',
+      sender: replier?.user_type,
+      actor: buildNotificationActor(replier),
+      related_id: parsedId
+    }), 'complaint-reply');
+  }
 }
 
 // ==== 24. إحصائيات رسوم لوحة التحكم ====
@@ -3541,7 +3898,6 @@ async function getUserByPhone(phone) {
 }
 
 // ==== 27. البحث عن المستخدمين ====
-// المسح الاحتياطي في الذاكرة فقط ويعمل عند أقل من 5 نتائج مباشرة
 const USERS_SCAN_MAX_DOCS = 5000;
 
 function _searchToLatinDigits(str) {
@@ -3730,7 +4086,6 @@ async function _getUsersForScan() {
 }
 
 async function searchUsers(searchQuery, optionsOrLimit = 20) {
-  // لا تُسمَّ أي باراميتر هنا query لأنه يحجب دالة Firestore المستوردة
   await ensureApiInitialized();
 
   const opts = typeof optionsOrLimit === 'number' ? { limit: optionsOrLimit } : (optionsOrLimit || {});
@@ -3792,7 +4147,6 @@ async function searchUsers(searchQuery, optionsOrLimit = 20) {
       }
     });
 
-    // فشل كل الاستعلامات خطأ حقيقي وليس لا نتائج
     if (queries.length && fulfilled === 0 && firstError) throw firstError;
 
     const directIds = new Set(found.keys());
@@ -3810,7 +4164,6 @@ async function searchUsers(searchQuery, optionsOrLimit = 20) {
 
     const ranked = Array.from(found.values()).map((u) => {
       const s = _searchScore(u, parsed.tokens);
-      // نتيجة Firestore المباشرة لا تُسقَط حتى لو اختلفت قواعد التطبيع
       return { u, s: s > 0 ? s : (directIds.has(u.id) ? 1 : 0) };
     }).filter(x => x.s > 0);
 
@@ -4369,7 +4722,6 @@ async function getUserActivity(targetId, pageSize = 12, cursor = null, options =
 }
 
 // ==== 29. نظام الإعلانات المنبثقة ====
-// تعديل المحتوى يرفع updated_at فيُعاد عرض الإعلان لمن أغلقه، أما التفعيل/التعطيل فلا يمسّه عمدًا
 
 const ANNOUNCEMENT_ACTION_ROUTES = Object.freeze([
   'lessons', 'exams', 'groups', 'favorites', 'notifications', 'profile', 'settings', 'login', 'register'
@@ -4518,7 +4870,6 @@ async function getActiveAnnouncements(forceRefresh = false) {
 
   announcementsInflight = (async () => {
     try {
-      // فلتر واحد فقط بدون orderBy كي لا نحتاج فهرسًا مركبًا
       const snapshot = await getDocs(query(
         collection(db, COLLECTIONS.ANNOUNCEMENTS),
         where('is_active', '==', true)
@@ -5171,6 +5522,7 @@ export {
   loginUser,
   registerUser,
   checkPhoneExists,
+  resetPasswordByPhone,
   getUserById,
   updateUserPreferences,
   updateUserLikesGiven,
@@ -5192,7 +5544,7 @@ export {
   exportLesson,
   importLesson,
   getLessonStats,
-  
+
   getExamById,
   saveExamResult,
   createExam,
@@ -5205,6 +5557,7 @@ export {
 
   updateUserProgress,
   updateUserExamScore,
+  computeProfileLevel,
   getUserProgress,
   updateUserStreak,
 
@@ -5224,11 +5577,19 @@ export {
 
   createNotification,
   getUserNotifications,
+  subscribeToUserNotifications,
+  getUnreadNotificationsCount,
   sendNotification,
   sendBulkNotifications,
   markNotificationRead,
+  markNotificationsRead,
+  markAllNotificationsRead,
   deleteNotification,
+  deleteNotifications,
   clearAllUserNotifications,
+  purgeExpiredNotifications,
+  upsertGroupedNotification,
+  NOTIFICATION_LIMITS,
 
   addTestimonial,
   getTopStudents,
@@ -5250,10 +5611,10 @@ export {
   deleteLesson,
   getLessonFullData,
   moveLesson,
-  
+
   updateUserPassword,
   deleteUserAccount,
-  
+
   getUserExamStats,
   getUserExamResultsMap,
 

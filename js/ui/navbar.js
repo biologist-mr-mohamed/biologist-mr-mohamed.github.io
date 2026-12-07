@@ -1,4 +1,4 @@
-/* شريط التنقل العلوي والسفلي - v5.0.0 */
+/* js/ui/navbar.js | شريط التنقل العلوي والسفلي | الإصدار 5.0.0 */
 
 // ==== 1. الاستيراد ====
 import { getCurrentUser } from '../core/session.js';
@@ -9,7 +9,6 @@ import { startLogoAnimation, stopLogoAnimation } from './logo-animation.js';
 
 // ==== 2. الثوابت والمحددات ====
 
-// شرط وضع الكمبيوتر مكرر في variables.css و navbar.css و drawer.css و drawer.js — لا يُغيَّر منفردًا
 const DESKTOP_QUERY = '(min-width: 992px) and (hover: hover) and (pointer: fine)';
 const MOBILE_QUERY  = '(max-width: 767.98px)';
 
@@ -33,7 +32,6 @@ const SELECTORS = {
   navLinks:          '#navbar-primary [data-nav-target], #bottom-navigation [data-nav-target]'
 };
 
-// اسم المسار → القسم الذي يُفعَّل في روابط التنقل
 const PAGE_TO_NAV_MAP = {
   home:          'home',
   lessons:       'lessons',
@@ -95,7 +93,6 @@ function getTimeGreeting() {
   return 'مساء النور 🌙';
 }
 
-// نص خام (آمن للاستخدام في textContent و setAttribute بدون escape)
 function buildUserTitle(user) {
   if (!user) return '';
   const nameRaw = String(user.full_name || user.username || 'مستخدم').trim();
@@ -109,7 +106,6 @@ function canUseSearch(user) {
   return user?.user_type === 'teacher' || user?.user_type === 'moderator';
 }
 
-// يقبل اسم المسار كنص أو كائن {name, params} (ما يرجعه router.getCurrentRoute)
 function routeNameOf(value) {
   if (typeof value === 'string' && value) return value;
   return value?.name || value?.page || value?.route || 'home';
@@ -206,7 +202,6 @@ function updateUserAvatarAndFrame(user) {
 
   let avatarElement = host.querySelector('.avatar-wrapper');
   if (!avatarElement) {
-    // الأفاتار غير تفاعلي: الحاوية نفسها هي الزر (تجنّب عناصر تفاعلية متداخلة)
     avatarElement = createAvatarElement(user, 'sm', {
       showFrame: true,
       showBadge: false,
@@ -234,6 +229,7 @@ function resetAvatarToDefault() {
 
 function setNotificationsCount(count) {
   const num = Math.max(0, parseInt(count, 10) || 0);
+  const previous = navbarState.notificationsCount;
   navbarState.notificationsCount = num;
 
   if (!$el.notificationBadge) return;
@@ -242,15 +238,17 @@ function setNotificationsCount(count) {
     const displayNum = num > 99 ? '99+' : String(num);
     $el.notificationBadge.textContent = displayNum;
     $el.notificationBadge.dataset.count = String(num);
-    $el.notificationBadge.style.display = 'flex';
+    $el.notificationBadge.hidden = false;
 
-    $el.notificationBadge.classList.remove('badge-bounce');
-    void $el.notificationBadge.offsetWidth;
-    $el.notificationBadge.classList.add('badge-bounce');
+    if (num > previous) {
+      $el.notificationBadge.classList.remove('badge-bounce');
+      void $el.notificationBadge.offsetWidth;
+      $el.notificationBadge.classList.add('badge-bounce');
+    }
   } else {
     $el.notificationBadge.textContent = '0';
     $el.notificationBadge.dataset.count = '0';
-    $el.notificationBadge.style.display = 'none';
+    $el.notificationBadge.hidden = true;
     $el.notificationBadge.classList.remove('badge-bounce');
   }
 
@@ -270,6 +268,15 @@ function updateCurrentPage(page) {
   const routeName = routeNameOf(page);
   navbarState.currentPage = routeName;
   updateActiveNavButton(routeName);
+  updateNotificationButtonState(routeName);
+}
+
+function updateNotificationButtonState(routeName) {
+  if (!$el.notificationBtn) return;
+  const onPage = routeName === 'notifications';
+  $el.notificationBtn.classList.toggle('active', onPage);
+  if (onPage) $el.notificationBtn.setAttribute('aria-current', 'page');
+  else $el.notificationBtn.removeAttribute('aria-current');
 }
 
 function updateActiveNavButton(page) {
@@ -317,7 +324,6 @@ function _handleConnectionChange(isOnline) {
   EventBus.emit('navbar:connectionChanged', { online: isOnline });
 }
 
-// حالة الانقطاع تظهر كخط تحذير أسفل الشريط (CSS) — لا نغيّر title زر الإشعارات
 function _applyConnectionStatus(isOnline) {
   const navbar = $el.navbarTop;
   if (!navbar) return;
@@ -443,7 +449,6 @@ function clearDrawerWait() {
   drawerWaitTimer = null;
 }
 
-// drawer.js يُحمَّل بعد الشريط أحيانًا: ننتظره بحد أقصى ثانيتين
 function openDrawerWhenReady() {
   if (window.drawer?.open) {
     window.drawer.open();
@@ -495,7 +500,6 @@ function onAvatarActivate(event) {
   toggleDrawerMenu();
 }
 
-// زر القائمة السفلي: drawer.js يربطه بنفسه، وهذا المعالج احتياطي لو لم يكن جاهزًا بعد
 function onMenuButtonClick() {
   if (window.drawer?.initialized) return;
   openDrawerWhenReady();
@@ -512,7 +516,6 @@ function onThemeToggleClick() {
   closeDrawerIfOpen();
 }
 
-// Ctrl/⌘ + K أو "/" لفتح البحث (للمعلم والمشرف فقط)
 function onGlobalKeydown(event) {
   if (event.isComposing || event.altKey) return;
   if (!canUseSearch(navbarState.currentUser) || !window.searchAPI?.open) return;
@@ -533,7 +536,6 @@ function onGlobalKeydown(event) {
 }
 
 function bindEvents() {
-  // التنقل بين الصفحات يتولاه معالج النقر العام في الراوتر (data-nav-target)
   _bind($el.avatarContainer, 'click',   onAvatarActivate);
   _bind($el.avatarContainer, 'keydown', onAvatarActivate);
   _bind($el.menuBtn,         'click',   onMenuButtonClick);
@@ -549,7 +551,6 @@ function subscribeToGlobalEvents() {
     updateNavbarUI(user);
   };
 
-  // profileUpdated قد يخص مستخدمًا آخر (معلم يعدّل ملف طالب) — نتجاهله
   const onProfileUpdated = (data) => {
     const current = getCurrentUser();
     if (!current) return;
@@ -599,10 +600,6 @@ function subscribeToGlobalEvents() {
     EventBus.on('newNotification',            onNotificationsUpdated),
     EventBus.on('theme:toggled',              onThemeChanged)
   ];
-
-  const docUserStateHandler = (e) => onUserStateChanged(e.detail);
-  document.addEventListener('userStateChanged', docUserStateHandler);
-  _trackListener(document, 'userStateChanged', docUserStateHandler);
 }
 
 function unbindEvents() {

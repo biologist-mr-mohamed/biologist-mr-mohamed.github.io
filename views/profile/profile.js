@@ -1,4 +1,4 @@
-/* صفحة الملف الشخصي - v5.0.0 */
+/* views/profile/profile.js | الملف الشخصي (عرض بيانات المستخدم، الإنجازات، الميداليات، Streak). | الإصدار 5.0.0 */
 
 import { getCurrentUser, updateSessionUser } from '../../js/core/session.js';
 
@@ -124,18 +124,6 @@ function actionButton({ label, iconName, className = 'pf-btn pf-btn--ghost', onC
 function safeToast(message, type = 'info') {
   if (window.modals?.toast) window.modals.toast(message, type);
   else console.log(`[${type}] ${message}`);
-}
-
-// مؤشر تحميل (لوجو زجاجي) داخل الأزرار أثناء العمليات غير المتزامنة
-function setButtonLoader(button, on) {
-  if (!button) return;
-  const current = button.querySelector(':scope > .pf-btn-loader');
-  if (!on) { current?.remove(); return; }
-  if (current) return;
-  const node = document.createElement('span');
-  node.className = 'bio-loader bio-loader--auto pf-btn-loader';
-  node.setAttribute('aria-hidden', 'true');
-  button.prepend(node);
 }
 
 function prefersReducedMotion() {
@@ -1101,7 +1089,6 @@ async function loadMoreActivity(button, feed) {
   const token = $state.token;
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
-  setButtonLoader(button, true);
 
   try {
     const page = await getUserActivity($state.targetId, PF.FEED_PAGE, $state.activity.cursor);
@@ -1117,7 +1104,6 @@ async function loadMoreActivity(button, feed) {
     if (button.isConnected) {
       button.disabled = false;
       button.removeAttribute('aria-busy');
-      setButtonLoader(button, false);
     }
   }
 }
@@ -1301,7 +1287,6 @@ function openStudentEditor(profile) {
 
         submit.disabled = true;
         submit.textContent = 'جارٍ الحفظ...';
-        setButtonLoader(submit, true);
 
         try {
           await updateStudentAccount(profile.id, updates);
@@ -1405,7 +1390,6 @@ function openJobPicker() {
         if (selected === current) { instance.close(false); return; }
         save.disabled = true;
         save.textContent = 'جارٍ الحفظ...';
-        setButtonLoader(save, true);
         const ok = await saveAvatarJob(selected);
         if (ok) instance.close(true);
         else { save.disabled = false; save.textContent = 'حفظ الصورة'; }

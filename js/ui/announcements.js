@@ -1,4 +1,4 @@
-/* الإعلانات المنبثقة بملء الشاشة - v5.0.0 */
+/* js/ui/announcements.js | الإعلانات المنبثقة بملء الشاشة | الإصدار 5.0.0 */
 
 // ==== 1. الاستيراد ====
 import { EventBus } from '../core/event-bus.js';
@@ -11,7 +11,8 @@ const SHOW_DELAY_MS = 500;
 const DEBOUNCE_MS = 250;
 const SEEN_KEY_PREFIX = 'biologist_announcements_seen_v1';
 const HOME_PATHS = ['/', '/home', '/index.html'];
-const INERT_SELECTORS = ['#navbar-top', '#bottom-navigation', '#main-content', '.main-footer'];
+const INERT_SELECTORS = ['#navbar-top', '#bottom-navigation', '#main-content', '.main-footer', '#notifications-panel', '#directing-character'];
+const MODAL_LOCK_CLASS = 'modals-body-locked';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const RING_RADIUS = 20;
 
@@ -20,6 +21,8 @@ let initialized = false;
 let running = false;
 let shownThisLoad = false;
 let debounceTimer = null;
+let observer = null;
+let unsubscribers = [];
 
 // ==== 4. مفتاح التخزين ====
 function getSeenKey(user) {
@@ -95,6 +98,11 @@ function isHomeReady() {
   if (!HOME_PATHS.includes(path)) return false;
   const route = view.getAttribute('data-route');
   return !route || route === 'home';
+}
+
+// ==== 9ب. تعارض النوافذ ====
+function isModalOpen() {
+  return document.body.classList.contains(MODAL_LOCK_CLASS);
 }
 
 // ==== 10. حلقة العدّاد ====
@@ -316,6 +324,7 @@ function showOne(announcement, index, total, user) {
 async function runAnnouncements() {
   if (running) return;
   running = true;
+  let deferred = false;
   try {
     const user = getCurrentUser();
     const all = await getActiveAnnouncements();
@@ -324,8 +333,9 @@ async function runAnnouncements() {
     if (!queue.length) return;
 
     await new Promise(r => setTimeout(r, SHOW_DELAY_MS));
-    if (!isHomeReady()) {
+    if (!isHomeReady() || isModalOpen()) {
       shownThisLoad = false;
+      deferred = true;
       return;
     }
 
@@ -337,13 +347,14 @@ async function runAnnouncements() {
     console.error('[Announcements] فشل عرض الإعلانات:', err);
   } finally {
     running = false;
+    if (!deferred) EventBus.emit('announcements:idle', {});
   }
 }
 
 // ==== 14. فحص الجاهزية والبدء ====
 function checkAndStart() {
   if (running || shownThisLoad) return;
-  if (!isHomeReady()) return;
+  if (!isHomeReady() || isModalOpen()) return;
   shownThisLoad = true;
   runAnnouncements();
 }
@@ -360,16 +371,37 @@ export function initAnnouncements() {
 
   const preloader = document.getElementById('app-preloader');
   const view = document.getElementById('app-router-view');
-  const observer = new MutationObserver(scheduleCheck);
+  observer = new MutationObserver(scheduleCheck);
   if (preloader) observer.observe(preloader, { attributes: true, attributeFilter: ['data-preloader-state'] });
   if (view) observer.observe(view, { childList: true, attributes: true, attributeFilter: ['data-route'] });
 
   window.addEventListener('popstate', scheduleCheck);
 
-  EventBus.on('userStateChanged', () => {
+  unsubscribers.push(EventBus.on('userStateChanged', (detail) => {
+    if (detail?.action === 'update') return;
     shownThisLoad = false;
     scheduleCheck();
-  });
+  }));
+  unsubscribers.push(EventBus.on('modal:closed', scheduleCheck));
 
   scheduleCheck();
+}
+
+// ==== 16. التدمير ====
+export function destroyAnnouncements() {
+  clearTimeout(debounceTimer);
+  debounceTimer = null;
+  observer?.disconnect();
+  observer = null;
+  window.removeEventListener('popstate', scheduleCheck);
+  unsubscribers.forEach(unsub => { if (typeof unsub === 'function') unsub(); });
+  unsubscribers = [];
+
+  document.querySelectorAll('.ann-overlay').forEach(node => node.remove());
+  document.body.classList.remove('ann-open');
+  setBackgroundInert(false);
+
+  initialized = false;
+  running = false;
+  shownThisLoad = false;
 }

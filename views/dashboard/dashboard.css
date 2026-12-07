@@ -1,14 +1,6 @@
-/*
- * 📊 views/dashboard/dashboard.css — لوحة التحكم v5.0.0
- * ============================================================================
- * 📝 المسؤولية: أنماط لوحة التحكم فقط (كل الكلاسات بالبادئة db- لمنع التسرب)
- * ✅ يعتمد على توكينز css/variables.css والثيمات الخمسة
- * ✅ الوضع الليلي يتبع متغيرات -light المعاد تعريفها تلقائيًا (بلا تجاوزات)
- * ✅ RTL أولًا بخصائص منطقية، Mobile-First، نقاط التوقف: 576 / 768 / 992 / 1200 / 1400
- * ============================================================================
- */
+/* views/dashboard/dashboard.css | 📊 views/dashboard/dashboard.css — لوحة التحكم | الإصدار 5.0.0 */
 
-/* ===== 1. توكينز الصفحة ===== */
+/* ==== 1. توكينز الصفحة ==== */
 .db-root,
 .db-modal-host {
   --db-primary: var(--primary);
@@ -99,7 +91,7 @@
   border: 0;
 }
 
-/* ===== 2. حالة الصفحة والتحميل ===== */
+/* ==== 2. حالة الصفحة والتحميل ==== */
 .db-state {
   display: flex;
   flex-direction: column;
@@ -115,7 +107,6 @@
   text-align: center;
 }
 
-/* .db-spinner: مجرد مرجع للجافاسكريبت (يخفيه عند الخطأ)، والشكل من .bio-loader في components.css القسم 9 */
 .db-loading {
   display: flex;
   flex-direction: column;
@@ -142,14 +133,28 @@
 
 .db-offline i { flex-shrink: 0; margin-block-start: 0.2em; color: var(--db-warning-ink); }
 
-/* ===== 3. الرأس ===== */
+/* ==== 3. الرأس (مطابق لهيدر صفحتي الدروس والامتحانات) ==== */
+.db-breadcrumb { margin-block-end: var(--space-3); }
+
 .db-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-block-end: var(--space-5);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--brand-border);
+  border-radius: var(--border-radius-lg);
+  background:
+    radial-gradient(60% 140% at 0% 0%, rgba(var(--primary-rgb), 0.14), transparent 60%),
+    radial-gradient(50% 120% at 100% 100%, rgba(var(--accent-rgb), 0.12), transparent 60%),
+    var(--surface-light);
+  box-shadow: var(--shadow-sm);
+}
+
+.db-header__content {
   display: flex;
   flex-direction: column;
-  gap: var(--db-gap);
-  margin-block-end: var(--space-5);
-  padding-block-end: var(--space-4);
-  border-block-end: 1px solid var(--db-border);
+  gap: var(--space-4);
 }
 
 .db-header__title { min-inline-size: 0; }
@@ -157,14 +162,28 @@
 .db-title {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   font-size: var(--font-size-2xl);
   font-weight: 800;
-  line-height: 1.3;
+  line-height: 1.2;
   color: var(--db-text);
 }
 
-.db-title i { color: var(--db-primary); }
+.db-title__icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: var(--border-radius-base);
+  background: var(--brand-gradient);
+  color: var(--on-primary);
+  font-size: var(--font-size-lg);
+  box-shadow: 0 8px 20px var(--brand-glow);
+  transition: transform 0.5s var(--ease-spring);
+}
+
+.db-header:hover .db-title__icon { transform: rotate(-6deg) scale(1.06); }
 
 .db-subtitle {
   display: flex;
@@ -185,7 +204,7 @@
 
 .db-actions > .db-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
-/* ===== 4. الأزرار والشارات ===== */
+/* ==== 4. الأزرار والشارات ==== */
 .db-btn {
   position: relative;
   display: inline-flex;
@@ -210,8 +229,6 @@
 .db-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .db-btn[aria-busy="true"] { opacity: 0.75; cursor: progress; pointer-events: none; }
 
-/* مؤشر التحميل داخل الأزرار (اللوجو الزجاجي) — يُضاف من setBusy في dashboard.js.
-   تكرار الكلاس لرفع الأولوية فوق قاعدة الوضع الليلي */
 .bio-loader.bio-loader.db-btn-loader {
   --bio-size: 1.4em;
   --bio-ga1: currentColor;
@@ -257,7 +274,7 @@
 .db-badge--danger { background: rgba(var(--error-rgb), 0.14); color: var(--db-danger-ink); }
 .db-badge--muted { background: var(--db-hover); color: var(--db-text-2); }
 
-/* ===== 5. بطاقات الإحصائيات ===== */
+/* ==== 5. بطاقات الإحصائيات ==== */
 .db-kpis {
   --db-kpi-cols: 2;
   display: flex;
@@ -311,7 +328,7 @@
 
 .db-kpi__label { color: var(--db-text-2); font-size: var(--font-size-xs); font-weight: 500; line-height: 1.4; }
 
-/* ===== 6. التبويبات ===== */
+/* ==== 6. التبويبات ==== */
 .db-tabs {
   background: var(--db-surface);
   border: 1px solid var(--db-border);
@@ -384,7 +401,7 @@
 .db-panels { padding: var(--db-pad); }
 .db-panel { min-inline-size: 0; animation: fadeIn 0.25s ease-out; }
 
-/* ===== 7. النظرة العامة ===== */
+/* ==== 7. النظرة العامة ==== */
 .db-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--db-gap); }
 
 .db-card {
@@ -425,7 +442,7 @@
   text-align: center;
 }
 
-/* ===== 8. القوائم والأشخاص ===== */
+/* ==== 8. القوائم والأشخاص ==== */
 .db-list {
   display: flex;
   flex-direction: column;
@@ -522,7 +539,7 @@
   overflow: hidden;
 }
 
-/* ===== 9. شريط الأدوات والفلاتر ===== */
+/* ==== 9. شريط الأدوات والفلاتر ==== */
 .db-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -563,7 +580,114 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
 .db-count:empty { display: none; }
 .db-toolbar .db-count { margin: 0; }
 
-/* ===== 10. الجداول ===== */
+/* ==== 10أ. بطاقات الطلاب (أكورديون: الاسم فقط، والبيانات عند الضغط) ==== */
+.db-students {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.db-student {
+  min-inline-size: 0;
+  border: 1px solid var(--db-border);
+  border-radius: var(--db-radius);
+  background: var(--db-surface);
+  box-shadow: var(--db-shadow);
+  overflow: hidden;
+  transition: border-color var(--duration-fast) var(--transition-ease), box-shadow var(--duration-fast) var(--transition-ease);
+}
+
+.db-student.is-open {
+  border-color: rgba(var(--db-primary-rgb), 0.45);
+  box-shadow: var(--db-shadow-lg);
+}
+
+.db-student__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: 56px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--db-text);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.db-student__name {
+  flex: 1;
+  min-inline-size: 0;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-student__chevron {
+  flex-shrink: 0;
+  color: var(--db-text-3);
+  font-size: var(--font-size-sm);
+  transition: transform var(--duration-base) var(--transition-ease), color var(--duration-fast) var(--transition-ease);
+}
+
+.db-student.is-open .db-student__chevron { transform: rotate(180deg); color: var(--db-primary); }
+
+.db-student__head:focus-visible { outline: 2px solid var(--db-primary); outline-offset: -2px; }
+
+.db-student__details {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--duration-base) var(--transition-ease);
+}
+
+.db-student.is-open .db-student__details { grid-template-rows: 1fr; }
+
+.db-student__details-inner {
+  min-block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0s linear var(--duration-base);
+}
+
+.db-student.is-open .db-student__details-inner { visibility: visible; transition-delay: 0s; }
+
+.db-student__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-3) 0;
+  border-block-start: 1px solid var(--db-border);
+  list-style: none;
+}
+
+.db-student__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--db-radius-sm);
+  background: var(--db-bg);
+}
+
+.db-student__stat-label { display: flex; align-items: center; gap: var(--space-1); color: var(--db-text-2); font-size: var(--font-size-xs); }
+.db-student__stat-label i { color: var(--db-primary); }
+.db-student__stat-value { color: var(--db-text); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.db-student__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3); }
+.db-student__actions .db-btn { flex: 1 1 auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .db-student, .db-student__chevron, .db-student__details { transition: none; }
+}
+
+/* ==== 10. الجداول ==== */
 .db-table-wrap {
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -587,11 +711,12 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
 
 .db-cell-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .db-empty-row td { text-align: center; color: var(--db-text-3); padding-block: var(--space-6); }
+.db-students > .db-empty-row { padding-block: var(--space-6); text-align: center; color: var(--db-text-3); }
 
 .db-pager { display: flex; align-items: center; justify-content: center; gap: var(--space-3); margin-block-start: var(--space-3); }
 .db-pager__info { color: var(--db-text-2); font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; text-align: center; }
 
-/* ===== 11. التعليقات والشكاوى ===== */
+/* ==== 11. التعليقات والشكاوى ==== */
 .db-stack { display: flex; flex-direction: column; gap: var(--space-3); }
 
 .db-item {
@@ -628,7 +753,7 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
 .db-reply__label { display: block; margin-block-end: var(--space-1); font-size: var(--font-size-xs); font-weight: 800; color: var(--db-primary); }
 .db-more { display: flex; justify-content: center; margin-block-start: var(--space-4); }
 
-/* ===== 12. المشرفون ===== */
+/* ==== 12. المشرفون ==== */
 .db-mod-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 
 .db-mod {
@@ -650,7 +775,7 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
 .db-mod__actions { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .db-mod__actions .db-btn { flex: 1 1 auto; }
 
-/* ===== 13. فلتر المهملات ===== */
+/* ==== 13. فلتر المهملات ==== */
 .db-segment {
   display: grid;
   grid-auto-flow: column;
@@ -681,7 +806,7 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
 
 .db-segment__btn[aria-pressed="true"] { background: var(--db-gradient); color: var(--db-on-primary); box-shadow: var(--db-glow); }
 
-/* ===== 14. النوافذ المنبثقة (داخل modals.js) ===== */
+/* ==== 14. النوافذ المنبثقة (داخل modals.js) ==== */
 .db-modal-host { display: block; min-inline-size: 0; }
 .db-form { display: flex; flex-direction: column; gap: var(--space-4); }
 .db-form__field { display: flex; flex-direction: column; gap: var(--space-1); }
@@ -704,7 +829,7 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
 .db-sem-row__controls { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
 .db-sem-row__ask { font-size: var(--font-size-sm); color: var(--db-text); font-weight: 700; }
 
-/* ===== 15. التجاوب (Mobile-First) ===== */
+/* ==== 15. التجاوب (Mobile-First) ==== */
 @media (max-width: 399.98px) {
   .db-kpi { padding: var(--space-2); gap: var(--space-2); }
   .db-kpi__icon { inline-size: 34px; block-size: 34px; font-size: 0.95rem; }
@@ -762,6 +887,8 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
   .db-kpi__label { font-size: var(--font-size-sm); }
   .db-panels { --db-pad: var(--space-4); }
   .db-table { min-inline-size: 34rem; }
+  .db-students { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .db-student__stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .db-segment { display: inline-grid; inline-size: auto; }
   .db-mod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .db-mod__actions { flex: 0 0 auto; flex-direction: column; }
@@ -772,7 +899,10 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
 
 @media (min-width: 768px) {
   .db-root { padding-inline: max(var(--space-4), env(safe-area-inset-left, 0px)) max(var(--space-4), env(safe-area-inset-right, 0px)); }
-  .db-header { flex-direction: row; align-items: center; justify-content: space-between; }
+  .db-header { padding: var(--space-6); border-radius: var(--border-radius-xl); }
+  .db-header__content { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .db-title { font-size: var(--font-size-3xl); }
+  .db-title__icon { inline-size: 48px; block-size: 48px; font-size: var(--font-size-xl); }
   .db-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; }
   .db-actions > .db-btn:last-child:nth-child(odd) { grid-column: auto; }
   .db-kpis { --db-kpi-cols: 4; }
@@ -815,7 +945,7 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
   .db-list { max-block-size: 16rem; }
 }
 
-/* ===== 16. التفاعل (مؤشر دقيق فقط) ===== */
+/* ==== 16. التفاعل (مؤشر دقيق فقط) ==== */
 @media (hover: hover) and (pointer: fine) {
   .db-btn:hover:not(:disabled) { transform: translateY(-1px); }
   .db-btn--primary:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(var(--db-primary-rgb), 0.5); }
@@ -838,7 +968,7 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
   .db-person { min-block-size: var(--db-control); }
 }
 
-/* ===== 17. الوصولية ===== */
+/* ==== 17. الوصولية ==== */
 @media (prefers-reduced-motion: reduce) {
   .db-root,
   .db-panel,
@@ -868,7 +998,7 @@ textarea.db-input { min-block-size: 110px; resize: vertical; line-height: 1.7; }
   }
 }
 
-/* ===== 18. الطباعة ===== */
+/* ==== 18. الطباعة ==== */
 @media print {
   .db-actions,
   .db-tablist,

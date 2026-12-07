@@ -1,4 +1,4 @@
-/* مدير عمليات الامتحانات (إنشاء وتعديل وحذف ونقل) - v5.0.0 */
+/* views/exams/exam-manager.js | مدير عمليات الامتحانات (إنشاء وتعديل وحذف ونقل) | الإصدار 5.0.0 */
 
 import { getCurrentUser, isTeacher, isModerator } from '../../js/core/session.js';
 import {
@@ -36,7 +36,6 @@ const SEMESTERS = [
 ];
 
 // ==== 2. الحالة الداخلية ====
-// الحالة الابتدائية من دالة مصنع واحدة لتجنب تباين نسختيها
 
 const INITIAL_STATE = () => ({
     currentExamId: null,
@@ -59,25 +58,13 @@ const INITIAL_STATE = () => ({
     questions: [],
     isEditMode: false,
     composerType: QUESTION_TYPES.MCQ,
-    composerEditIndex: null
+    composerEditIndex: null,
+    isDirty: false
 });
 
 let state = INITIAL_STATE();
 
 // ==== 3. حارس النقر المتكرر ====
-
-let isModalOpening = false;
-
-function acquireModalGuard() {
-    if (isModalOpening) return false;
-    isModalOpening = true;
-    setTimeout(() => { isModalOpening = false; }, 4000);
-    return true;
-}
-
-function releaseModalGuard() {
-    isModalOpening = false;
-}
 
 // ==== 4. دوال التحقق من الصلاحية والمساعدة العامة ====
 
@@ -99,7 +86,6 @@ function escapeHtml(str) {
 }
 
 // ==== 4.1 أنماط النوافذ خارج صفحة الامتحانات ====
-// المودال قد يُفتح من صفحة الدرس حيث لا يُحمَّل exams.css، فنحمّله مؤقتاً ونزيله عند مغادرة الصفحة
 
 const EXAM_STYLES_HREF = '/views/exams/exams.css';
 
@@ -125,7 +111,6 @@ function ensureExamStyles() {
     });
 }
 
-// عنوان الدرس المرتبط للعرض فقط
 async function resolveLessonTitle(lessonId) {
     try {
         const lesson = await getLessonById(lessonId);
@@ -137,23 +122,21 @@ async function resolveLessonTitle(lessonId) {
 
 // ==== 5. دوال النوافذ الرئيسية ====
 
-// context اختياري: { lesson_id, lesson_title, title, stage, grade, semester, unit_id } لإنشاء امتحان مرتبط بدرس
 async function openAddExamModal(context = null) {
     if (!checkPermission()) {
         showToast('ليس لديك صلاحية لإضافة امتحان', 'error');
         return;
     }
     const ctx = (context && typeof context === 'object' && context.lesson_id) ? context : null;
-    if (!acquireModalGuard()) return;
+    if (!window.modals.acquireGuard()) return;
 
     try {
         await ensureExamStyles();
 
-        // الدرس الواحد له امتحان واحد فقط
         if (ctx) {
             const existing = await getExamByLessonId(ctx.lesson_id).catch(() => null);
             if (existing?.id) {
-                releaseModalGuard();
+                window.modals.releaseGuard();
                 showToast('هذا الدرس له امتحان بالفعل، سيتم فتحه للتعديل', 'info');
                 return openEditExamModal(existing.id);
             }
@@ -183,7 +166,7 @@ async function openAddExamModal(context = null) {
 
         showExamMetaModal();
     } catch (error) {
-        releaseModalGuard();
+        window.modals.releaseGuard();
         console.error('فشل فتح نافذة إضافة الامتحان:', error);
         showToast('تعذر فتح نافذة الإضافة', 'error');
     }
@@ -196,17 +179,19 @@ function showExamMetaModal() {
         title: state.isEditMode ? 'تعديل الامتحان' : 'إضافة امتحان جديد',
         html: modalContent,
         size: 'large',
+        variant: 'form',
         rtl: true,
+        beforeClose: confirmDiscardChanges,
         buttons: [
             { text: 'إلغاء', role: 'cancel', type: 'secondary' },
             { text: 'التالي: إضافة الأسئلة', role: 'confirm', type: 'primary' }
         ],
         onOpen: (modalInstance) => {
-            releaseModalGuard();
+            window.modals.releaseGuard();
             bindFormEvents(modalInstance.element);
             populateFormFields(modalInstance.element);
         },
-        onClose: () => releaseModalGuard(),
+        onClose: () => window.modals.releaseGuard(),
         onConfirm: async (modalInstance) => {
             if (!collectFormData(modalInstance.element)) return false;
             if (!validateExamMeta()) {
@@ -225,7 +210,7 @@ async function openEditExamModal(examId) {
         showToast('ليس لديك صلاحية لتعديل الامتحان', 'error');
         return;
     }
-    if (!acquireModalGuard()) return;
+    if (!window.modals.acquireGuard()) return;
 
     state = INITIAL_STATE();
     state.isEditMode = true;
@@ -237,12 +222,12 @@ async function openEditExamModal(examId) {
     try {
         examData = await getExamFullData(examId);
         if (!examData) {
-            releaseModalGuard();
+            window.modals.releaseGuard();
             showToast('الامتحان غير موجود', 'error');
             return;
         }
     } catch (err) {
-        releaseModalGuard();
+        window.modals.releaseGuard();
         console.error('فشل تحميل بيانات الامتحان:', err);
         showToast('تعذر تحميل بيانات الامتحان', 'error');
         return;
@@ -280,17 +265,18 @@ async function openEditExamModal(examId) {
         title: `تعديل الامتحان: ${escapeHtml(state.examMeta.title)}`,
         html: modalContent,
         size: 'large',
+        variant: 'form',
         rtl: true,
         buttons: [
             { text: 'إلغاء', role: 'cancel', type: 'secondary' },
             { text: 'التالي: مراجعة الأسئلة', role: 'confirm', type: 'primary' }
         ],
         onOpen: (modalInstance) => {
-            releaseModalGuard();
+            window.modals.releaseGuard();
             bindFormEvents(modalInstance.element);
             populateFormFields(modalInstance.element);
         },
-        onClose: () => releaseModalGuard(),
+        onClose: () => window.modals.releaseGuard(),
         onConfirm: async (modalInstance) => {
             if (!collectFormData(modalInstance.element)) return false;
             if (!validateExamMeta()) {
@@ -348,6 +334,7 @@ function openMoveExamModal(examId) {
                 </div>
             </div>`,
         size: 'small',
+        variant: 'form',
         rtl: true,
         buttons: [{ text: 'إغلاق', role: 'cancel', type: 'secondary' }],
         onOpen: (modal) => {
@@ -377,6 +364,21 @@ function openMoveExamModal(examId) {
 
 // ==== 6. محرر الأسئلة ====
 
+async function confirmDiscardChanges() {
+    if (!state.isDirty) return true;
+    const result = await window.modals.showModal({
+        title: 'تغييرات غير محفوظة',
+        content: 'لديك تغييرات لم تُحفظ بعد وستُفقد عند الإغلاق. هل تريد الإغلاق فعلاً؟',
+        size: 'small',
+        stack: true,
+        buttons: [
+            { text: 'متابعة التعديل', role: 'secondary', type: 'outline' },
+            { text: 'إغلاق دون حفظ', role: 'confirm', type: 'danger' }
+        ]
+    });
+    return result === true;
+}
+
 function openQuestionsEditor() {
     const questionsHTML = buildQuestionsEditorHTML();
 
@@ -384,7 +386,9 @@ function openQuestionsEditor() {
         title: `إضافة أسئلة: ${escapeHtml(state.examMeta.title)}`,
         html: questionsHTML,
         size: 'xlarge',
+        variant: 'form',
         rtl: true,
+        beforeClose: confirmDiscardChanges,
         buttons: [
             {
                 text: 'السابق', role: 'secondary', type: 'outline', handler: () => {
@@ -417,6 +421,7 @@ function openPreviewModal() {
         title: 'مراجعة الامتحان قبل الحفظ',
         html: previewHTML,
         size: 'large',
+        variant: 'form',
         rtl: true,
         buttons: [
             { text: 'تعديل الأسئلة', role: 'secondary', type: 'outline', handler: () => openQuestionsEditor() },
@@ -426,15 +431,16 @@ function openPreviewModal() {
             try {
                 if (state.isEditMode) {
                     await saveExamChanges();
+                    state.isDirty = false;
                     showToast('تم تحديث الامتحان بنجاح ✅', 'success');
                     EventBus.emit('exam:updated', { examId: state.currentExamId });
                 } else {
                     const newId = await saveNewExam();
+                    state.isDirty = false;
                     showToast('تم إنشاء الامتحان بنجاح ✅', 'success');
                     EventBus.emit('exam:created', { examId: newId });
                 }
                 window.modals.closeAllModals();
-                // الامتحان المرتبط بدرس يبقى المستخدم في مكانه (صفحة الدرس أو قائمته)
                 if (window.router && !state.examMeta.lesson_id) window.router.navigateTo('exams');
                 return true;
             } catch (error) {
@@ -453,7 +459,6 @@ function buildExamFormHTML(units = [], isEdit = false) {
     const isComprehensive = meta.exam_scope === 'comprehensive';
     const linked = !!meta.lesson_id;
     const linkedUnitName = units.find(u => u.id == meta.unit_id)?.name;
-    // امتحان الدرس يرث المرحلة والصف والفصل والوحدة من الدرس نفسه ولا يُعدَّل هنا
     const linkedInfoHtml = `
             <div class="exam-lesson-link" role="note">
                 <div class="exam-lesson-link-head"><i class="fas fa-link" aria-hidden="true"></i> امتحان مرتبط بدرس</div>
@@ -803,6 +808,12 @@ function saveComposerQuestion(container) {
     }
 
     const editingExisting = state.composerEditIndex !== null;
+    const normalizeText = (value) => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const isDuplicate = state.questions.some((q, i) => i !== state.composerEditIndex && normalizeText(q.text) === normalizeText(text));
+    if (isDuplicate) {
+        showToast('هذا السؤال مكرر: يوجد سؤال بنفس النص في الامتحان', 'warning');
+        return;
+    }
     const questionData = {
         id: editingExisting ? state.questions[state.composerEditIndex].id : ('temp_' + Date.now()),
         type: state.composerType,
@@ -836,6 +847,7 @@ function saveComposerQuestion(container) {
         state.questions.push(questionData);
     }
 
+    state.isDirty = true;
     state.composerEditIndex = null;
     showToast(editingExisting ? 'تم حفظ تعديل السؤال ✅' : 'تمت إضافة السؤال ✅', 'success');
 
@@ -882,6 +894,7 @@ function refreshQuestionsListAndCount(container) {
 function removeQuestion(index, container) {
     const wasEditingThis = state.composerEditIndex === index;
     state.questions.splice(index, 1);
+    state.isDirty = true;
 
     if (wasEditingThis) {
         state.composerEditIndex = null;
@@ -1001,7 +1014,6 @@ function collectFormData(container) {
     const examScope = formData.get('exam_scope') === 'comprehensive' ? 'comprehensive' : 'unit';
     const unitIdRaw = formData.get('unit_id');
 
-    // امتحان الدرس يحتفظ بنطاقه من الدرس ولا يقرأه من النموذج
     const linked = !!state.examMeta.lesson_id;
     const scopeFields = linked ? {} : {
         stage: formData.get('stage') || '',
@@ -1064,13 +1076,11 @@ function validateExamMeta() {
     const meta = state.examMeta;
     const baseValid = meta.title.trim() !== '' && meta.stage !== '' && meta.grade !== '' && meta.semester !== '';
     if (!baseValid) return false;
-    // الدرس قد يكون بلا وحدة فلا نشترطها لامتحان الدرس
     if (!meta.lesson_id && meta.exam_scope === 'unit' && !meta.unit_id) return false;
     return true;
 }
 
 // ==== 13. دوال مساعدة عامة ====
-// يُعاد جلب الوحدات دون الفصل لأن بقية النظام يفلتر بالمرحلة والصف فقط
 
 async function fetchUnitsForSelect(stage = '', grade = '', semester = '') {
     try {

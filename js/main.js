@@ -1,4 +1,4 @@
-/* نقطة دخول المنصة وتنسيق التهيئة - v5.0.0 */
+/* js/main.js | نقطة دخول المنصة وتنسيق التهيئة | الإصدار 5.0.0 */
 
 // ==== 1. الاستيراد ====
 import { initializeTheme, toggleTheme, getCurrentTheme, getCurrentColorTheme, applyUserPreferences } from './core/theme.js';
@@ -13,9 +13,10 @@ import { updateUserStreak as updateUserStreakInFirestore } from './core/api.js';
 import {
   initializeSession,
   getCurrentUser,
-  setSession,
+  updateSessionUser,
   clearSession,
   isAuthenticated,
+  isRememberEnabled,
   isStudent,
   isTeacher,
   isModerator
@@ -647,7 +648,7 @@ async function initializeUIComponents() {
     { name: 'modals',        importFn: () => import('./ui/modals.js') },
     { name: 'animations',    importFn: () => import('./ui/animations.js') },
     { name: 'drawer',        importFn: () => import('./ui/drawer.js') },
-    { name: 'notifications', importFn: () => import('./ui/notifications.js') },
+    { name: 'notifications', importFn: () => import('../views/notifications/notifications.js') },
     { name: 'search',        importFn: () => import('./ui/search.js') },
     { name: 'directing',     importFn: () => import('./ui/directing.js') },
     { name: 'navbar',        importFn: () => import('./ui/navbar.js') },
@@ -711,7 +712,8 @@ const _globalEventHandlers = {
   click: null,
   error: null,
   unhandledrejection: null,
-  userStateChanged: null
+  userStateChanged: null,
+  notificationsPreferencesChanged: null
 };
 
 function setupGlobalEventListeners() {
@@ -775,12 +777,20 @@ function setupGlobalEventListeners() {
     }
   };
 
+  _globalEventHandlers.notificationsPreferencesChanged = (prefs) => {
+    AppStore.update({ appState: { ...AppStore.getAppState(), notifications: prefs?.enabled !== false } });
+  };
+
+  const storedNotificationPrefs = window.notificationsAPI?.getPreferences?.();
+  if (storedNotificationPrefs) _globalEventHandlers.notificationsPreferencesChanged(storedNotificationPrefs);
+
   window.addEventListener('online', _globalEventHandlers.online);
   window.addEventListener('offline', _globalEventHandlers.offline);
   document.addEventListener('click', _globalEventHandlers.click);
   window.addEventListener('error', _globalEventHandlers.error);
   window.addEventListener('unhandledrejection', _globalEventHandlers.unhandledrejection);
   EventBus.on('userStateChanged', _globalEventHandlers.userStateChanged);
+  EventBus.on('notifications:preferencesChanged', _globalEventHandlers.notificationsPreferencesChanged);
 }
 
 function removeGlobalEventListeners() {
@@ -796,6 +806,20 @@ function removeGlobalEventListeners() {
     window.removeEventListener('unhandledrejection', _globalEventHandlers.unhandledrejection);
   if (_globalEventHandlers.userStateChanged)
     EventBus.off('userStateChanged', _globalEventHandlers.userStateChanged);
+  if (_globalEventHandlers.notificationsPreferencesChanged)
+    EventBus.off('notifications:preferencesChanged', _globalEventHandlers.notificationsPreferencesChanged);
+}
+
+// ==== 19-أ. تفضيلات الحساب (إشعارات + خصوصية) على جهاز جديد: تُؤخذ من الحساب مرة واحدة ====
+function applyAccountPreferences(user) {
+  try {
+    if (user.notification_prefs && localStorage.getItem('biologist_notif_prefs') === null) {
+      window.notificationsAPI?.setPreferences?.(user.notification_prefs);
+    }
+    if (typeof user.show_sensitive_data === 'boolean' && localStorage.getItem('biologist_show_sensitive') === null) {
+      localStorage.setItem('biologist_show_sensitive', String(user.show_sensitive_data));
+    }
+  } catch (_e) { }
 }
 
 // ==== 19. ثيم المستخدم عند الدخول ====
@@ -803,6 +827,7 @@ async function applyUserThemeOnLogin(user) {
   try {
     if (!user) return;
     applyUserPreferences(user);
+    applyAccountPreferences(user);
   } catch (err) {
     console.warn('[Main] فشل تطبيق ثيم المستخدم:', err);
   }
@@ -919,6 +944,18 @@ async function handleCopyCurrentLink() {
 }
 
 // ==== 24. إعداد PWA ====
+function applyServiceWorkerUpdate(worker) {
+  let reloaded = false;
+  const reloadOnce = () => {
+    if (reloaded) return;
+    reloaded = true;
+    window.location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', reloadOnce, { once: true });
+  worker.postMessage({ type: 'SKIP_WAITING' });
+  setTimeout(reloadOnce, 3000);
+}
+
 function setupPWA() {
   if (!('serviceWorker' in navigator)) return;
 
@@ -941,8 +978,7 @@ function setupPWA() {
                     confirmText: 'تحديث',
                     cancelText: 'لاحقاً',
                     onConfirm: () => {
-                      newWorker.postMessage({ type: 'SKIP_WAITING' });
-                      window.location.reload();
+                      applyServiceWorkerUpdate(newWorker);
                     }
                   });
                 } else {
@@ -954,8 +990,7 @@ function setupPWA() {
                         confirmText: 'تحديث',
                         cancelText: 'لاحقاً',
                         onConfirm: () => {
-                          newWorker.postMessage({ type: 'SKIP_WAITING' });
-                          window.location.reload();
+                          applyServiceWorkerUpdate(newWorker);
                         }
                       });
                       EventBus.off('modals:ready', handler);
@@ -965,8 +1000,7 @@ function setupPWA() {
                   setTimeout(() => {
                     EventBus.off('modals:ready', handler);
                     if (confirm('يتوفر تحديث جديد للمنصة. هل تريد التحديث الآن؟')) {
-                      newWorker.postMessage({ type: 'SKIP_WAITING' });
-                      window.location.reload();
+                      applyServiceWorkerUpdate(newWorker);
                     }
                   }, 5000);
                 }
@@ -1017,10 +1051,11 @@ async function updateUserStreak() {
       localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(streakData));
 
       if (user.streak !== newCount) {
-        const updatedUser = { ...user, streak: newCount };
-        const rememberKey = 'biologist_remember_key';
-        const isRemembered = localStorage.getItem(rememberKey) !== null;
-        await setSession(updatedUser, isRemembered);
+        try {
+          await updateSessionUser({ streak: newCount }, { extendExpiry: isRememberEnabled() });
+        } catch (sessionError) {
+          console.warn('[Streak] تعذّر حفظ الـ Streak في الجلسة المحلية:', sessionError);
+        }
       }
 
       updateUserStreakInFirestore(user.id, newCount)

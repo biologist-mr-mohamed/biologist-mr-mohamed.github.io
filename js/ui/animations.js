@@ -1,4 +1,4 @@
-/* حركات الواجهة وانتقالاتها - v5.0.0 */
+/* js/ui/animations.js | حركات الواجهة وانتقالاتها | الإصدار 5.0.0 */
 
 // ==== 1. الاستيراد ====
 import { EventBus } from '../core/event-bus.js';
@@ -89,6 +89,7 @@ let state = {
   scrollHandlers: new Map(),
   eventUnsubscribers: [],
   activeAnimations: new Set(),
+  pageAnimations: new Set(),
   parallaxElements: []
 };
 
@@ -179,101 +180,115 @@ async function staggerElements(elements, animateFn, delayBetween = CONFIG.STAGGE
 }
 
 // ==== 5. انتقالات الصفحات ====
+const PAGE_TRANSITION = {
+  ENTER_MS: 300,
+  EXIT_MS: 140,
+  SHIFT_PX: 28,
+  EXIT_SHIFT_PX: 12,
+  ENTER_EASE: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  EXIT_EASE: 'cubic-bezier(0.4, 0, 1, 1)'
+};
 
-export async function enterPage(pageType, container) {
+function _cancelPageAnimations() {
+  state.pageAnimations.forEach((anim) => {
+    try { anim.cancel(); } catch (_) { }
+  });
+  state.pageAnimations.clear();
+}
+
+function _forwardSign() {
+  return state.isRTL ? -1 : 1;
+}
+
+export async function enterPage(pageType, container, direction = 'none') {
   if (!container) container = document.querySelector(CONFIG.SELECTORS.pageContainer);
   if (!container) return;
 
-  container.classList.remove(CONFIG.CLASSES.PAGE_EXIT);
+  _cancelPageAnimations();
+  container.classList.remove(CONFIG.CLASSES.PAGE_EXIT, CONFIG.CLASSES.PAGE_ACTIVE);
   container.classList.add(CONFIG.CLASSES.PAGE_ENTER);
 
-  const keyframes = _getEnterKeyframes(pageType);
-  await animateElement(container, keyframes, {
-    duration: 420,
-    easing: CONFIG.EASE_OUT
-  });
+  let completed = true;
+  if (!state.reduceMotion && typeof container.animate === 'function') {
+    const anim = container.animate(_getEnterKeyframes(pageType, direction), {
+      duration: PAGE_TRANSITION.ENTER_MS,
+      easing: PAGE_TRANSITION.ENTER_EASE,
+      fill: 'backwards'
+    });
+    state.pageAnimations.add(anim);
+    try {
+      await anim.finished;
+    } catch (_) {
+      completed = false;
+    } finally {
+      state.pageAnimations.delete(anim);
+    }
+  }
 
-  container.classList.add(CONFIG.CLASSES.PAGE_ACTIVE);
-  container.classList.remove(CONFIG.CLASSES.PAGE_ENTER);
-
-  setTimeout(() => _scanRevealElements(), 80);
+  if (completed) {
+    container.classList.remove(CONFIG.CLASSES.PAGE_ENTER);
+    container.classList.add(CONFIG.CLASSES.PAGE_ACTIVE);
+    _scanRevealElements();
+  }
 }
 
-export async function exitPage(pageType, container) {
+export async function exitPage(pageType, container, direction = 'none') {
   if (!container) container = document.querySelector(CONFIG.SELECTORS.pageContainer);
   if (!container) return;
 
   container.classList.add(CONFIG.CLASSES.PAGE_EXIT);
   container.classList.remove(CONFIG.CLASSES.PAGE_ACTIVE, CONFIG.CLASSES.PAGE_ENTER);
 
-  await animateElement(container, _getExitKeyframes(pageType), {
-    duration: 220,
-    easing: CONFIG.EASE_IN
+  if (state.reduceMotion || typeof container.animate !== 'function') return;
+
+  const anim = container.animate(_getExitKeyframes(pageType, direction), {
+    duration: PAGE_TRANSITION.EXIT_MS,
+    easing: PAGE_TRANSITION.EXIT_EASE,
+    fill: 'forwards'
   });
-
-  container.classList.remove(CONFIG.CLASSES.PAGE_EXIT);
+  state.pageAnimations.add(anim);
+  try {
+    await anim.finished;
+  } catch (_) {
+  }
 }
 
-function _getEnterKeyframes(pageType) {
-  const sign = rtlSign();
+export function resetPage(container) {
+  if (!container) container = document.querySelector(CONFIG.SELECTORS.pageContainer);
+  _cancelPageAnimations();
+  if (!container) return;
+  container.classList.remove(CONFIG.CLASSES.PAGE_EXIT, CONFIG.CLASSES.PAGE_ENTER);
+  container.classList.add(CONFIG.CLASSES.PAGE_ACTIVE);
+}
+
+function _getEnterKeyframes(pageType, direction) {
+  const rest = { opacity: 1, transform: 'translate3d(0, 0, 0)' };
+
+  if (direction === 'forward' || direction === 'back') {
+    const sign = direction === 'forward' ? _forwardSign() : -_forwardSign();
+    return [
+      { opacity: 0, transform: `translate3d(${PAGE_TRANSITION.SHIFT_PX * sign}px, 0, 0)` },
+      rest
+    ];
+  }
+
   switch (pageType) {
-    case 'home':
-      return [
-        { opacity: 0, transform: 'translateY(18px)' },
-        { opacity: 1, transform: 'translateY(0)' }
-      ];
-    case 'lessons':
-    case 'exams':
-      return [
-        { opacity: 0, transform: `translateX(${24 * sign}px)` },
-        { opacity: 1, transform: 'translateX(0)' }
-      ];
-    case 'profile':
-      return [
-        { opacity: 0, transform: 'scale(0.97) translateY(12px)' },
-        { opacity: 1, transform: 'scale(1) translateY(0)' }
-      ];
-    case 'dashboard':
-      return [
-        { opacity: 0, transform: `translateX(${-24 * sign}px)` },
-        { opacity: 1, transform: 'translateX(0)' }
-      ];
     case 'auth':
-      return [
-        { opacity: 0, transform: 'scale(0.95) translateY(20px)' },
-        { opacity: 1, transform: 'scale(1) translateY(0)' }
-      ];
-    case 'groups':
-      return [
-        { opacity: 0, transform: `translateX(${20 * sign}px) scale(0.98)` },
-        { opacity: 1, transform: 'translateX(0) scale(1)' }
-      ];
     case 'not-found':
-      return [
-        { opacity: 0, transform: 'scale(0.9)' },
-        { opacity: 1, transform: 'scale(1)' }
-      ];
+      return [{ opacity: 0, transform: 'translate3d(0, 14px, 0) scale(0.97)' }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }];
+    case 'profile':
+      return [{ opacity: 0, transform: 'translate3d(0, 10px, 0) scale(0.985)' }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }];
     default:
-      return [
-        { opacity: 0, transform: 'translateY(14px)' },
-        { opacity: 1, transform: 'translateY(0)' }
-      ];
+      return [{ opacity: 0, transform: 'translate3d(0, 10px, 0)' }, rest];
   }
 }
 
-function _getExitKeyframes(pageType) {
-  switch (pageType) {
-    case 'dashboard':
-      return [
-        { opacity: 1, transform: 'scale(1)' },
-        { opacity: 0, transform: 'scale(1.02)' }
-      ];
-    default:
-      return [
-        { opacity: 1, transform: 'scale(1)' },
-        { opacity: 0, transform: 'scale(0.98)' }
-      ];
+function _getExitKeyframes(pageType, direction) {
+  if (direction === 'forward' || direction === 'back') {
+    const sign = direction === 'forward' ? -_forwardSign() : _forwardSign();
+    return [{ opacity: 0, transform: `translate3d(${PAGE_TRANSITION.EXIT_SHIFT_PX * sign}px, 0, 0)` }];
   }
+  return [{ opacity: 0 }];
 }
 
 // ==== 6. حركات المكونات ====
@@ -734,6 +749,7 @@ export function initializeAnimations() {
   window.animations = {
     enterPage,
     exitPage,
+    resetPage,
     animateModalOpen,
     animateModalClose,
     animateBottomSheetOpen,
@@ -805,6 +821,7 @@ export default {
   destroy: destroyAnimations,
   enterPage,
   exitPage,
+  resetPage,
   animateModalOpen,
   animateModalClose,
   animateBottomSheetOpen,

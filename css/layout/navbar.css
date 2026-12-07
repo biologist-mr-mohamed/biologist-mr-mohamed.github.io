@@ -1,4 +1,4 @@
-/* الشريط العلوي والسفلي - v5.0.0 */
+/* css/layout/navbar.css | الشريط العلوي والسفلي | الإصدار 5.0.0 */
 
 /* ==== 1. الشريط العلوي ==== */
 
@@ -222,7 +222,6 @@
   height: var(--avatar-sm-wrapper);
 }
 
-/* الاسم والسهم يظهران على الكمبيوتر فقط (قسم 39) */
 .user-menu-name,
 .user-menu-caret {
   display: none;
@@ -249,7 +248,6 @@
 }
 
 /* ==== 9. تبسيط إطار الصورة ==== */
-/* حلقة الإطار بلون --accent ليتبع الثيم، والتخصيص محصور في .user-avatar-container */
 
 .user-avatar-container .avatar-frame,
 .user-avatar-container .avatar-frame--teacher,
@@ -441,7 +439,6 @@
 }
 
 /* ==== 17. صندوق البحث القابل للتمدد ==== */
-/* العرض الأقصى يحسبه JS عبر --search-max-width فلا يُحدَّد هنا */
 
 .search-panel {
   position: absolute;
@@ -661,7 +658,7 @@
 
   .logo-section {
     position: relative;
-    
+
   }
 
   .bottom-nav-btn {
@@ -948,7 +945,6 @@ button:focus-visible,
 }
 
 /* ==== 37. تصغير اللوجو على الهاتف ==== */
-/* إزاحات B تُحسب تلقائيًا عبر calc() فلا تُعاد هنا */
 
 @media (max-width: 767.98px) {
   .dynamic-logo {
@@ -1039,7 +1035,6 @@ button:focus-visible,
 }
 
 /* ==== 39. وضع الكمبيوتر (ماوس + عرض ≥ 992px) ==== */
-/* نفس الشرط في variables.css و drawer.css و navbar.js و drawer.js */
 
 @media (min-width: 992px) and (hover: hover) and (pointer: fine) {
   .bottom-navigation {
@@ -1062,7 +1057,6 @@ button:focus-visible,
     gap: var(--space-2);
   }
 
-  /* الزائر: لا مجموعات، وأزرار دخول بدل الأفاتار */
   body[data-auth="guest"] .navbar-primary-item--auth {
     display: none;
   }
@@ -1078,7 +1072,6 @@ button:focus-visible,
     display: none;
   }
 
-  /* المستخدم: شريحة أفاتار + اسم + سهم */
   body[data-auth="logged"] .user-avatar-container {
     padding: 2px;
     padding-inline-end: var(--space-3);

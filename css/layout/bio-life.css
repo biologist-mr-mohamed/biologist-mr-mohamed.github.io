@@ -1,0 +1,417 @@
+/* css/layout/bio-life.css | كائنات شاشة التحميل وخلفية المنصة الحيوية | الإصدار 5.0.0 */
+
+/* ==== 1. المشهد الأساسي والألوان ==== */
+
+.bl-scene {
+  --bl-a: var(--primary);
+  --bl-b: var(--accent);
+  --bl-bg: var(--background-light);
+  --bl-ease: var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: layout paint style;
+}
+
+.bl-c {
+  --icon-tone-1: color-mix(in srgb, var(--bl-a) 10%, var(--bl-bg));
+  --icon-tone-2: color-mix(in srgb, var(--bl-a) 40%, var(--bl-bg));
+  --icon-tone-3: var(--bl-a);
+  --icon-tone-4: color-mix(in srgb, var(--bl-a) 58%, var(--logo-dark, #13274a));
+  --icon-tone-5: var(--logo-dark, #13274a);
+}
+
+.bl-c[data-tint="b"] {
+  --bl-a: var(--bl-b);
+}
+
+/* ==== 2. الكائن: الموضع والحجم والعمق ==== */
+
+.bl-c {
+  --sz: clamp(40px, var(--s, 12vmin), 260px);
+
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--sz);
+  height: var(--sz);
+  margin: calc(var(--sz) * -0.5) 0 0 calc(var(--sz) * -0.5);
+  opacity: var(--op, 0.5);
+  transition:
+    opacity 1s var(--bl-ease) var(--en, 0s),
+    transform 1s var(--bl-ease) var(--en, 0s);
+}
+
+.bl-c[data-depth="near"] { --op: var(--bl-op-near); }
+.bl-c[data-depth="mid"]  { --op: var(--bl-op-mid); }
+.bl-c[data-depth="far"]  { --op: var(--bl-op-far); }
+
+.bl-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.bl-c[data-depth="near"] .bl-svg { filter: var(--bl-blur-near, none); }
+.bl-c[data-depth="far"] .bl-svg  { filter: var(--bl-blur-far, none); }
+
+/* ==== 3. حركة الكائن الكلية (تحوّل وشفافية فقط) ==== */
+
+.bl-drift {
+  width: 100%;
+  height: 100%;
+  animation: bl-bob 9s ease-in-out var(--dly, 0s) infinite alternate;
+  will-change: transform;
+}
+
+.bl-sway {
+  width: 100%;
+  height: 100%;
+  transform: rotate(var(--rot, 0deg));
+  animation: bl-sway 6s ease-in-out var(--dly, 0s) infinite alternate;
+  will-change: transform;
+}
+
+.bl-c--cell .bl-sway {
+  animation-duration: 11s;
+}
+
+.bl-c--molecule .bl-sway {
+  animation: bl-spin var(--spin, 90s) linear infinite;
+}
+
+.bl-c--pass .bl-drift {
+  animation: bl-pass var(--pass-dur, 100s) linear var(--dly, 0s) infinite;
+}
+
+@keyframes bl-bob {
+  from { transform: translate3d(-1.1vmin, 0.8vmin, 0); }
+  to   { transform: translate3d(1.1vmin, -0.8vmin, 0); }
+}
+
+@keyframes bl-sway {
+  from { transform: rotate(calc(var(--rot, 0deg) - 5deg)); }
+  to   { transform: rotate(calc(var(--rot, 0deg) + 5deg)); }
+}
+
+@keyframes bl-spin {
+  from { transform: rotate(var(--rot, 0deg)); }
+  to   { transform: rotate(calc(var(--rot, 0deg) + 360deg)); }
+}
+
+@keyframes bl-pass {
+  0%   { transform: translate3d(calc(var(--tx) * -0.5), calc(var(--ty) * -0.5), 0); opacity: 0; }
+  12%  { opacity: 1; }
+  88%  { opacity: 1; }
+  100% { transform: translate3d(calc(var(--tx) * 0.5), calc(var(--ty) * 0.5), 0); opacity: 0; }
+}
+
+/* ==== 4. حركة الأجزاء الداخلية (الجودة الكاملة فقط) ==== */
+
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-tail {
+  transform-origin: 122px 343px;
+  animation: bl-tail 1.5s ease-in-out infinite alternate;
+}
+
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-pili,
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-nucleoid,
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-dashes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-pili {
+  animation: bl-pili 3.4s ease-in-out infinite alternate;
+}
+
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-nucleoid {
+  animation: bl-nucleoid 2.6s ease-in-out infinite alternate;
+}
+
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-membrane {
+  transform-origin: 256px 256px;
+  animation: bl-breathe 5.5s ease-in-out infinite alternate;
+}
+
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-nucleus {
+  animation: bl-float 8s ease-in-out infinite alternate;
+}
+
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-er {
+  transform-origin: 256px 256px;
+  animation: bl-turn-a 12s ease-in-out infinite alternate;
+}
+
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-vesicles {
+  transform-origin: 256px 256px;
+  animation: bl-turn-b 15s ease-in-out infinite alternate;
+}
+
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bl-node 3.2s ease-in-out infinite alternate;
+  animation-delay: calc(var(--n, 0) * -0.45s);
+}
+
+html[data-bl-quality="full"] .bl-c:not([data-depth="far"]) .bl-dashes {
+  animation: bl-dashes 4s ease-in-out infinite alternate;
+}
+
+@keyframes bl-tail {
+  from { transform: rotate(-12deg); }
+  to   { transform: rotate(12deg) scale(0.97); }
+}
+
+@keyframes bl-pili {
+  from { transform: scale(0.95); }
+  to   { transform: scale(1.05); }
+}
+
+@keyframes bl-nucleoid {
+  from { transform: translate(-5px, 3px) rotate(-9deg); }
+  to   { transform: translate(5px, -3px) rotate(9deg); }
+}
+
+@keyframes bl-breathe {
+  from { transform: scale(0.99); }
+  to   { transform: scale(1.018); }
+}
+
+@keyframes bl-float {
+  from { transform: translate(-6px, 4px); }
+  to   { transform: translate(6px, -5px); }
+}
+
+@keyframes bl-turn-a {
+  from { transform: rotate(-7deg); }
+  to   { transform: rotate(7deg); }
+}
+
+@keyframes bl-turn-b {
+  from { transform: rotate(6deg); }
+  to   { transform: rotate(-6deg); }
+}
+
+@keyframes bl-node {
+  from { transform: scale(0.92); }
+  to   { transform: scale(1.22); }
+}
+
+@keyframes bl-dashes {
+  from { opacity: 0.35; }
+  to   { opacity: 1; }
+}
+
+/* ==== 5. حلزون DNA ==== */
+
+.bl-helix {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  display: block;
+  opacity: var(--op, 0.5);
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12%, #000 88%, transparent 100%);
+  transition: opacity 1s var(--bl-ease) var(--en, 0s);
+}
+
+.bl-helix[data-depth="near"] { --op: var(--bl-op-near); }
+.bl-helix[data-depth="mid"]  { --op: var(--bl-op-mid); }
+.bl-helix[data-depth="far"]  { --op: var(--bl-op-far); }
+
+/* ==== 6. مشهد شاشة التحميل ==== */
+
+.bl-scene--pl {
+  --bl-op-near: 0.9;
+  --bl-op-mid: 0.72;
+  --bl-op-far: 0.42;
+  --bl-helix-alpha: 1;
+}
+
+[data-theme="dark"] .bl-scene--pl {
+  --bl-op-near: 0.86;
+  --bl-op-mid: 0.66;
+  --bl-op-far: 0.4;
+}
+
+.bl-lens {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.6s ease 0.2s;
+}
+
+.bl-lens--ring {
+  width: min(124vmin, 1000px);
+  border: 1px solid color-mix(in srgb, var(--bl-a) 16%, transparent);
+}
+
+.bl-lens--dash {
+  width: min(92vmin, 740px);
+  border: 1px dashed color-mix(in srgb, var(--bl-a) 24%, transparent);
+  animation: bl-lens-spin 160s linear infinite;
+}
+
+.bl-lens--ticks {
+  width: min(108vmin, 880px);
+  background: repeating-conic-gradient(
+    color-mix(in srgb, var(--bl-a) 42%, transparent) 0 0.35deg,
+    transparent 0.35deg 3deg
+  );
+  -webkit-mask-image: radial-gradient(circle closest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+  mask-image: radial-gradient(circle closest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+  animation: bl-lens-spin 240s linear infinite reverse;
+}
+
+@keyframes bl-lens-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+.bl-mote {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--m);
+  height: var(--m);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--bl-a), color-mix(in srgb, var(--bl-a) 30%, transparent));
+  opacity: 0;
+  animation: bl-mote var(--t) ease-in-out var(--dl) infinite;
+  will-change: transform, opacity;
+}
+
+.bl-mote[data-tint="b"] {
+  background: radial-gradient(circle at 35% 35%, var(--bl-b), color-mix(in srgb, var(--bl-b) 30%, transparent));
+}
+
+@keyframes bl-mote {
+  0%   { transform: translate3d(0, 2vmin, 0); opacity: 0; }
+  25%  { opacity: 0.55; }
+  75%  { opacity: 0.4; }
+  100% { transform: translate3d(1.6vmin, -7vmin, 0); opacity: 0; }
+}
+
+.preloader[data-pl-stage="intro"] .bl-scene--pl .bl-c,
+.preloader[data-pl-stage="intro"] .bl-scene--pl .bl-helix {
+  opacity: 0;
+}
+
+.preloader[data-pl-stage="intro"] .bl-scene--pl .bl-c {
+  transform: scale(0.72);
+}
+
+.preloader[data-pl-stage="intro"] .bl-scene--pl .bl-lens {
+  opacity: 0;
+}
+
+.preloader[data-pl-stage="reveal"] .bl-scene--pl .bl-lens,
+.preloader[data-pl-stage="loading"] .bl-scene--pl .bl-lens {
+  opacity: 1;
+}
+
+.preloader[data-pl-stage="exit"] .bl-scene--pl .bl-c {
+  opacity: 0;
+  transform: scale(1.14);
+  transition-duration: 0.7s;
+  transition-delay: 0s;
+}
+
+.preloader[data-pl-stage="exit"] .bl-scene--pl .bl-helix,
+.preloader[data-pl-stage="exit"] .bl-scene--pl .bl-lens {
+  opacity: 0;
+  transition-duration: 0.6s;
+  transition-delay: 0s;
+}
+
+/* ==== 7. مشهد الخلفية ==== */
+
+.bio-life {
+  position: fixed;
+  inset: 0;
+  z-index: -99;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 2.2s ease;
+  contain: layout paint style;
+}
+
+.bio-life.is-live {
+  opacity: 1;
+}
+
+.bl-scene--bg {
+  --bl-op-near: 0.14;
+  --bl-op-mid: 0.32;
+  --bl-op-far: 0.2;
+  --bl-blur-near: blur(3px);
+  --bl-blur-far: blur(0.8px);
+  --bl-helix-alpha: 1;
+}
+
+[data-theme="dark"] .bl-scene--bg {
+  --bl-op-near: 0.13;
+  --bl-op-mid: 0.3;
+  --bl-op-far: 0.19;
+}
+
+.bio-life:not(.is-live) .bl-scene *,
+.bio-life:not(.is-live) .bl-scene *::before,
+.bio-life:not(.is-live) .bl-scene *::after {
+  animation-play-state: paused !important;
+}
+
+/* ==== 8. إيقاف الحركة عند إخفاء التبويب ==== */
+
+html.bl-paused .bl-scene *,
+html.bl-paused .bl-scene *::before,
+html.bl-paused .bl-scene *::after {
+  animation-play-state: paused !important;
+}
+
+/* ==== 9. الأجهزة الضعيفة وتقليل الحركة ==== */
+
+@media (max-width: 767.98px) {
+  .bl-scene--bg {
+    --bl-op-mid: 0.26;
+    --bl-op-far: 0.16;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bl-scene *,
+  .bl-scene *::before,
+  .bl-scene *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .bl-mote {
+    display: none;
+  }
+
+  .bio-life {
+    opacity: 1;
+    transition: none;
+  }
+
+  .bl-lens {
+    opacity: 1;
+  }
+}
+
+/* ==== إيقاف تأثيرات الخلفية من الإعدادات ==== */
+html[data-bl-fx="off"] #bio-life {
+  display: none !important;
+}

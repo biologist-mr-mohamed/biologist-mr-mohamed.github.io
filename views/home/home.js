@@ -1,4 +1,4 @@
-/* الصفحة الرئيسية - v5.0.0 */
+/* views/home/home.js | الصفحة الرئيسية | الإصدار 5.0.0 */
 
 // ==== 1. استيراد التبعيات ====
 import {
@@ -340,7 +340,7 @@ function formatCommentFullDate(timestamp) {
 function getUserTypeLabel(type) {
   const reverseMap = { 'طالب': 'طالب', 'معلم': 'معلم', 'مشرف': 'مشرف' };
   if (reverseMap[type]) return reverseMap[type];
-  
+
   const map = { student: 'طالب', teacher: 'معلم', moderator: 'مشرف' };
   return map[type] || 'مستخدم';
 }
@@ -1779,13 +1779,11 @@ function invalidateChampionsCache() {
   [HOME_CONFIG.CACHE_KEYS.CHAMPIONS, HOME_CONFIG.CACHE_KEYS.CHAMPIONS_ALL].forEach((key) => localStorage.removeItem(key));
 }
 
-// حارس فتح النوافذ: يمنع ظهور نافذتين معاً عند النقر المتكرر أثناء تحميل البيانات
 let isModalOpening = false;
 
 function acquireModalGuard() {
   if (isModalOpening) return false;
   isModalOpening = true;
-  // شبكة أمان: لو فشل الفتح لا يبقى الزر مقفولًا للأبد
   setTimeout(() => { isModalOpening = false; }, 4000);
   return true;
 }
@@ -1821,6 +1819,7 @@ async function showAllChampionsModal() {
         title: '🏆 إدارة أبطال الأسبوع',
         html: '<div class="champions-manager" data-cm-root></div>',
         size: 'large',
+        variant: 'form',
         rtl: true,
         closeOnBackdrop: false,
         onOpen: (modal) => {
@@ -1836,6 +1835,7 @@ async function showAllChampionsModal() {
       title: '🏆 أبطال هذا الأسبوع',
       html: `<div class="champions-modal-grid" role="list">${payload.champions.map((student, index) => getChampionModalCardHtml(student, index + 1)).join('')}</div>`,
       size: 'large',
+      variant: 'form',
       rtl: true,
       buttons: [{ text: 'إغلاق', role: 'cancel', type: 'secondary' }],
       onOpen: (modal) => {
@@ -2022,7 +2022,6 @@ function mountChampionsManager(modal, payload) {
     }
   }
 
-  // التأكيد يظهر داخل نفس النافذة (بدون نافذة ثانية بجوارها)
   async function resetToAuto() {
     mgr.busy = true;
     render();
@@ -2499,7 +2498,6 @@ function stopFeaturesCarousel() {
   }
   $homeState.carousels.features = null;
 }
-
 
 // ==== 16. التهيئة الرئيسية ====
 

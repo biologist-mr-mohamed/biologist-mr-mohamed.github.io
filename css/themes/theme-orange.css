@@ -1,11 +1,7 @@
-/*
- * css/themes/theme-orange.css — الثيم البرتقالي (Orange Energy)
- * الإصدار: v5.0.0 | Biologist Platform
- * ============================================================================
- * المسؤولية: متغيرات الألوان والظلال للوضعين النهاري والليلي
- * البنية:    primary → secondary → accent → الخلفيات → النصوص → الحدود → التفاعل → الظلال → XP والتحديات
- * ============================================================================
- */
+/* css/themes/theme-orange.css | الثيم اللوني البرتقالي. | الإصدار 5.0.0 */
+
+/* ==== 🍊 الثيم البرتقالي (Orange Energy) - الإصدار 5.0.0 ==== */
+/* ==== يحتوي على جميع المتغيرات اللونية للوضعين النهاري والليلي ==== */
 
 :root,
 [data-theme="light"] {
@@ -13,6 +9,7 @@
   --primary-dark: #f57c00;
   --primary-light: #ffb74d;
   --primary-rgb: 255, 152, 0;
+  --on-primary: #ffffff;
 
   --secondary: #ef6c00;
   --secondary-light: #ffa726;
@@ -24,6 +21,7 @@
 
   --background-light: #fff8e7;
   --surface-light: #ffffff;
+  --surface-light-rgb: 255, 255, 255;
   --surface-hover-light: rgba(255, 152, 0, 0.08);
 
   --text-primary-light: #3a2a1a;
@@ -31,6 +29,7 @@
   --text-tertiary-light: #7d6e5f;
 
   --border-color-light: rgba(255, 152, 0, 0.2);
+  --border-color-dark: rgba(255, 152, 0, 0.3);
 
   --hover-light: rgba(255, 152, 0, 0.1);
   --active-light: rgba(255, 152, 0, 0.2);
@@ -40,15 +39,15 @@
   --shadow-lg: 0 8px 24px rgba(255, 152, 0, 0.2);
   --shadow-xl: 0 12px 32px rgba(255, 152, 0, 0.25);
 
+  --xp-start: #FFD700;
+  --xp-end: #FFA000;
+  --level-badge-bg: var(--primary);
+  --level-badge-text: var(--on-primary);
   --challenge-bg: rgba(255, 152, 0, 0.1);
   --challenge-border: rgba(255, 152, 0, 0.3);
 
-  --on-primary: #ffffff;
-  --level-badge-text: var(--on-primary);
-  --level-badge-bg: var(--primary);
-  --xp-start: #FFD700;
-  --xp-end: #FFA000;
-  --border-color-dark: rgba(255, 152, 0, 0.3);
+  --primary-text: #a66300;
+  --accent-text: #d73400;
 }
 
 [data-theme="dark"] {
@@ -66,28 +65,35 @@
   --accent-dark: #ff5722;
   --accent-rgb: 255, 138, 101;
 
-  --background-light: #1a0a00;
-  --surface-light: #2a1a0a;
+  --background-light: #17100a;
+  --surface-light: #231810;
+  --surface-light-rgb: 35, 24, 16;
   --surface-hover-light: rgba(255, 152, 0, 0.12);
+  --navbar-bg-dark: rgba(23, 16, 10, 0.94);
+  --glass-bg-dark: rgba(35, 24, 16, 0.90);
 
   --text-primary-light: #fff3e0;
   --text-secondary-light: #ffcc80;
-  --text-tertiary-light: #ffb74d;
+  --text-tertiary-light: #c9a57e;
 
   --border-color-light: rgba(255, 152, 0, 0.3);
+  --border-color-dark: rgba(255, 255, 255, 0.1);
 
   --hover-light: rgba(255, 183, 77, 0.15);
   --active-light: rgba(255, 183, 77, 0.25);
 
-  --challenge-bg: rgba(255, 183, 77, 0.15);
-  --challenge-border: rgba(255, 183, 77, 0.4);
-
-  --level-badge-text: var(--on-primary);
-  --xp-start: #FFD700;
-  --xp-end: #FF8F00;
-  --border-color-dark: rgba(255, 255, 255, 0.1);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.7);
   --shadow-xl: 0 12px 32px rgba(0, 0, 0, 0.8);
+
+  --xp-start: #FFD700;
+  --xp-end: #FF8F00;
+  --level-badge-bg: var(--primary);
+  --level-badge-text: var(--on-primary);
+  --challenge-bg: rgba(255, 183, 77, 0.15);
+  --challenge-border: rgba(255, 183, 77, 0.4);
+
+  --primary-text: var(--primary);
+  --accent-text: var(--accent);
 }

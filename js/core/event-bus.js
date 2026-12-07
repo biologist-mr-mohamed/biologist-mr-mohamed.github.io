@@ -1,4 +1,4 @@
-/* ناقل الأحداث المركزي (نشر/اشتراك) لتواصل المكوّنات - v5.0.0 */
+/* js/core/event-bus.js | ناقل الأحداث المركزي (نشر/اشتراك) لتواصل المكوّنات | الإصدار 5.0.0 */
 
 // ==== 1. الإعدادات ====
 const EVENT_BUS_CONFIG = {
@@ -223,11 +223,11 @@ function replaySticky(event, callback, context) {
 function runListenerAsync(entry, event, finalArgs) {
   try {
     return Promise.resolve(invokeListener(entry, event, finalArgs)).catch((error) => {
-      reportListenerError(entry.name, error, finalArgs);
+      reportListenerError(event, error, finalArgs);
       throw error;
     });
   } catch (error) {
-    reportListenerError(entry.name, error, finalArgs);
+    reportListenerError(event, error, finalArgs);
     return Promise.reject(error);
   }
 }
@@ -441,10 +441,10 @@ const EventBus = {
       try {
         const result = invokeListener(entry, event, finalArgs);
         if (result && typeof result.then === 'function') {
-          result.then(undefined, (error) => reportListenerError(entry.name, error, finalArgs));
+          result.then(undefined, (error) => reportListenerError(event, error, finalArgs));
         }
       } catch (error) {
-        reportListenerError(entry.name, error, finalArgs);
+        reportListenerError(event, error, finalArgs);
         if (EVENT_BUS_CONFIG.THROW_ON_ERROR) throw error;
       }
     }

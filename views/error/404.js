@@ -1,21 +1,10 @@
-/**
- * 🚫 views/error/404.js - مدير صفحة الخطأ 404 المتكامل v5.0.0
- * ============================================================================
- * 📝 المسؤولية: عرض صفحة جذابة عند الوصول لمسار غير موجود مع اقتراحات مفيدة.
- * ✅ متوافق مع router (initializePage / cleanupPage).
- * ✅ يستخدم api.js لجلب أحدث الدروس.
- * ✅ يتكامل مع theme، session، modals، animations، directing، و search.
- * ✅ RTL بالكامل.
- * ✅ يدعم صلاحيات المعلم والمشرف (زر بحث إضافي).
- * ✅ يعرض skeleton loading أثناء جلب الاقتراحات.
- * ============================================================================
- */
+/* views/error/404.js | 🚫 views/error/404.js - مدير صفحة الخطأ 404 المتكامل | الإصدار 5.0.0 */
 
 import { getCurrentUser, isTeacher, isModerator } from '../../js/core/session.js';
 import { getAllLessons } from '../../js/core/api.js';
 import { EventBus } from '../../js/core/event-bus.js';
 
-// ====== 1. الحالة الداخلية ======
+// ==== 1. الحالة الداخلية ====
 let state = {
   initialized: false,
   container: null,
@@ -26,7 +15,7 @@ let state = {
 
 let elements = {};
 
-// ====== 2. دوال التهيئة والتنظيف (لـ Router) ======
+// ==== 2. دوال التهيئة والتنظيف (لـ Router) ====
 
 export async function initializePage(container, params = {}) {
   if (state.initialized && state.container === container) {
@@ -42,10 +31,10 @@ export async function initializePage(container, params = {}) {
     cacheElements(container);
     setupUIBasedOnRole();
     bindEvents();
-    
+
     // ==== إظهار شخصية التوجيه بتعبير "متفاجئ" (surprised) ====
     if (window.directingAPI?.show) {
-      window.directingAPI.show('error', { 
+      window.directingAPI.show('error', {
         customMessage: 'مش لاقي الصفحة دي! تعالى نرجع للبيت 🏠',
         expression: 'surprised',
         autoHide: true,
@@ -57,9 +46,9 @@ export async function initializePage(container, params = {}) {
     if (window.animations?.enterPage) {
       window.animations.enterPage('not-found', container);
     }
-    
+
     await loadSuggestedLessons();
-    
+
     state.initialized = true;
     EventBus.emit('page:ready', { page: 'not-found' });
   } catch (error) {
@@ -73,7 +62,6 @@ export function cleanupPage() {
   if (window.animations?.exitPage) {
     window.animations.exitPage('not-found', state.container);
   }
-  // إعادة تعيين الحالة بالكامل
   state = {
     initialized: false,
     container: null,
@@ -84,7 +72,7 @@ export function cleanupPage() {
   elements = {};
 }
 
-// ====== 3. دوال مساعدة DOM ======
+// ==== 3. دوال مساعدة DOM ====
 
 function cacheElements(container) {
   elements = {
@@ -101,7 +89,7 @@ function cacheElements(container) {
 function setupUIBasedOnRole() {
   const user = state.currentUser;
   const isAdmin = user && (isTeacher(user) || isModerator(user));
-  
+
   elements.teacherOnlyElements?.forEach(el => {
     el.style.display = isAdmin ? 'flex' : 'none';
   });
@@ -120,11 +108,11 @@ function bindEvents() {
       safeNavigate('home');
     }
   });
-  
+
   elements.goLessonsBtn?.addEventListener('click', () => {
     safeNavigate('lessons');
   });
-  
+
   elements.openSearchBtn?.addEventListener('click', () => {
     if (window.searchAPI?.open) {
       window.searchAPI.open();
@@ -134,12 +122,11 @@ function bindEvents() {
   });
 }
 
-// ====== 4. جلب وعرض الاقتراحات ======
+// ==== 4. جلب وعرض الاقتراحات ====
 
 async function loadSuggestedLessons() {
   showLoading(true);
   try {
-    // جلب أحدث 3 دروس (يمكن تعديل العدد لاحقاً)
     const lessons = await getAllLessons({ limit: 3 });
     state.suggestedLessons = lessons || [];
     renderSuggestions();
@@ -183,7 +170,6 @@ function renderSuggestions(hasError = false) {
 
   grid.innerHTML = lessonsHTML;
 
-  // ربط حدث النقر على البطاقة أو الزر
   grid.querySelectorAll('.suggestion-card').forEach(card => {
     const lessonId = card.dataset.lessonId;
     const btn = card.querySelector('.suggestion-btn');
@@ -198,11 +184,10 @@ function renderSuggestions(hasError = false) {
   });
 }
 
-// ====== 5. دوال مساعدة عامة ======
+// ==== 5. دوال مساعدة عامة ====
 
 function showLoading(show) {
   if (elements.loading) elements.loading.style.display = show ? 'flex' : 'none';
-  // إظهار/إخفاء الـ skeleton في الشبكة
   const skeletonCards = elements.suggestionsGrid?.querySelectorAll('.skeleton-card');
   if (skeletonCards) {
     skeletonCards.forEach(card => {
@@ -238,5 +223,5 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-// ====== 6. تصدير ======
+// ==== 6. تصدير ====
 export default { initializePage, cleanupPage };

@@ -1,4 +1,4 @@
-/* تهيئة اتصال Firebase Firestore بدون مصادقة - v5.0.0 */
+/* js/core/firebase.js | تهيئة اتصال Firebase Firestore بدون مصادقة | الإصدار 5.0.0 */
 
 // ==== 1. الاستيراد ====
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
@@ -22,20 +22,20 @@ let initializationPromise = null;
 // ==== 4. التهيئة ====
 async function initializeFirebase() {
   if (firestoreDb) return firestoreDb;
-  
+
   if (!initializationPromise) {
     initializationPromise = (async () => {
       try {
         firebaseApp = initializeApp(FIREBASE_CONFIG);
         firestoreDb = getFirestore(firebaseApp);
-        
+
         const { collection, getDocs } = await import("https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js");
         try {
           await getDocs(collection(firestoreDb, 'connection_test'));
         } catch (e) {
           if (e.code !== 'permission-denied') throw e;
         }
-        
+
         console.log('✅ Firebase Firestore initialized successfully');
         return firestoreDb;
       } catch (error) {
@@ -45,7 +45,7 @@ async function initializeFirebase() {
       }
     })();
   }
-  
+
   return initializationPromise;
 }
 

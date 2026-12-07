@@ -1,4 +1,4 @@
-/* أنماط الصفحة الرئيسية (كل القواعد محصورة داخل .home-page) - v5.0.0 */
+/* views/home/home.css | أنماط الصفحة الرئيسية (كل القواعد محصورة داخل .home-page) | الإصدار 5.0.0 */
 
 /* ==== 1. التوكنز المحلية والإطار العام ==== */
 .page-content.home-page {
@@ -74,7 +74,6 @@
 }
 
 /* ==== 3. بوابات الأدوار ==== */
-/* أي عنصر بلا is-visible يُخفى نهائيًا */
 [data-role-gate]:not(.is-visible) {
   display: none !important;
 }
@@ -96,7 +95,6 @@
 }
 
 /* ==== 4. الظهور التدريجي عند التمرير ==== */
-/* يفعّله home.js بإضافة is-reveal-ready */
 .home-page .reveal {
   transition: opacity 0.7s var(--hp-ease), transform 0.7s var(--hp-ease);
 }
@@ -1733,7 +1731,6 @@
   }
 }
 
-
 /* ==== 20. الدروس المقترحة ==== */
 .home-page .recommended-grid {
   display: grid;
@@ -2613,8 +2610,6 @@
   margin: 0;
 }
 
-/* مؤشر التحميل: اللوجو الزجاجي (.bio-loader) معرّف في components.css القسم 9 */
-
 .home-page .testimonial-replies .testimonials-loading {
   padding: var(--space-2);
 }
@@ -3212,7 +3207,6 @@
 }
 
 /* ==== 28. نافذة جميع الأبطال ==== */
-/* تُرسم خارج .home-page عبر modals.js، والتمرير يتولاه جسم النافذة */
 .champions-modal-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
@@ -3636,30 +3630,8 @@
   }
 }
 
+/* ==== 28-ج. نافذة إدارة الأبطال ==== */
 
-/* ==== 28-ج. نوافذ الهوم: تنسيق احترافي (مطابق لنوافذ الدروس والامتحانات) ==== */
-/* تُطبَّق فقط على نوافذ الأبطال. الصقها في آخر home.css */
-
-.modals-dialog:has(.champions-manager, .champions-modal-grid) .modals-dialog__header {
-  background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.08), rgba(var(--secondary-rgb), 0.04));
-}
-
-.modals-dialog:has(.champions-manager, .champions-modal-grid) .modals-dialog__body {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(var(--primary-rgb), 0.35) transparent;
-}
-
-.modals-dialog:has(.champions-manager, .champions-modal-grid) .modals-dialog__footer {
-  background-color: var(--surface-light);
-  gap: var(--space-3);
-}
-
-.modals-dialog:has(.champions-manager, .champions-modal-grid) .modals-dialog__footer .modals-btn {
-  min-height: 46px;
-  padding-inline: var(--space-6);
-}
-
-/* تأكيد إعادة الترتيب داخل نافذة الإدارة */
 .cm-confirm {
   display: flex;
   flex-direction: column;
@@ -3697,23 +3669,3 @@
   color: var(--text-primary-dark);
 }
 
-@media (max-width: 480px) {
-  .modals-dialog:has(.champions-manager, .champions-modal-grid) .modals-dialog__title {
-    font-size: var(--font-size-lg);
-  }
-
-  .modals-dialog:has(.champions-manager, .champions-modal-grid) .modals-dialog__footer {
-    flex-direction: row-reverse;
-    flex-wrap: nowrap;
-    gap: var(--space-2);
-  }
-
-  .modals-dialog:has(.champions-manager, .champions-modal-grid) .modals-dialog__footer .modals-btn {
-    flex: 1 1 0;
-    width: auto;
-    min-width: 0;
-    padding-inline: var(--space-2);
-    font-size: var(--font-size-sm);
-    white-space: nowrap;
-  }
-}

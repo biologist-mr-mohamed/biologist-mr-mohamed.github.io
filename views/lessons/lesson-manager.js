@@ -1,4 +1,4 @@
-/* مدير عمليات الدروس والوحدات (CRUD) - v5.0.0 */
+/* views/lessons/lesson-manager.js | مدير عمليات الدروس والوحدات (CRUD) | الإصدار 5.0.0 */
 
 import { getCurrentUser, isTeacher, isModerator } from '../../js/core/session.js';
 import {
@@ -53,20 +53,6 @@ const INITIAL_STATE = () => ({
 let state = INITIAL_STATE();
 
 // ==== 3. حارس فتح النوافذ ====
-let isModalOpening = false;
-
-function acquireModalGuard() {
-    if (isModalOpening) return false;
-    isModalOpening = true;
-    // شبكة أمان: لو فشل onOpen لا يبقى الزر مقفولًا للأبد
-    setTimeout(() => { isModalOpening = false; }, 4000);
-    return true;
-}
-
-function releaseModalGuard() {
-    isModalOpening = false;
-}
-
 // ==== 4. التحقق من الصلاحية ====
 function checkPermission() {
     const user = getCurrentUser();
@@ -86,7 +72,6 @@ function escapeHtml(str) {
 }
 
 // ==== 4.1 أنماط النوافذ خارج صفحة الدروس ====
-// المودال قد يُفتح من صفحة لا يُحمَّل فيها lessons.css (مثل صفحة الامتحانات)، فنحمّله مؤقتاً ونزيله عند مغادرة الصفحة
 
 const LESSON_STYLES_HREF = '/views/lessons/lessons.css';
 
@@ -119,7 +104,7 @@ async function openAddLessonModal(defaultContext = null) {
         showToast('ليس لديك صلاحية لإضافة درس', 'error');
         return;
     }
-    if (!acquireModalGuard()) return;
+    if (!window.modals.acquireGuard()) return;
 
     try {
         await ensureLessonStyles();
@@ -145,13 +130,12 @@ async function openAddLessonModal(defaultContext = null) {
 
         showLessonMetaModal();
     } catch (error) {
-        releaseModalGuard();
+        window.modals.releaseGuard();
         console.error('فشل فتح نافذة إضافة الدرس:', error);
         showToast('تعذر فتح نافذة الإضافة', 'error');
     }
 }
 
-// نافذة بيانات الدرس: تُستخدم للإضافة والتعديل وللرجوع من نافذة المعاينة
 function showLessonMetaModal() {
     const modalContent = buildLessonFormHTML(state.availableUnits, state.isEditMode);
 
@@ -161,17 +145,18 @@ function showLessonMetaModal() {
             : (state.isEditMode ? 'تعديل الدرس' : 'إضافة درس جديد'),
         html: modalContent,
         size: 'large',
+        variant: 'form',
         rtl: true,
         buttons: [
             { text: 'إلغاء', role: 'cancel', type: 'secondary' },
             { text: 'التالي: معاينة ومراجعة', role: 'confirm', type: 'primary' }
         ],
         onOpen: (modalInstance) => {
-            releaseModalGuard();
+            window.modals.releaseGuard();
             bindFormEvents(modalInstance.element);
             populateFormFields(modalInstance.element);
         },
-        onClose: () => releaseModalGuard(),
+        onClose: () => window.modals.releaseGuard(),
         onConfirm: async (modalInstance) => {
             if (!collectFormData(modalInstance.element)) return false;
             if (!validateLessonMeta()) {
@@ -192,7 +177,7 @@ async function openEditLessonModal(lessonId) {
         showToast('ليس لديك صلاحية لتعديل الدرس', 'error');
         return;
     }
-    if (!acquireModalGuard()) return;
+    if (!window.modals.acquireGuard()) return;
 
     state = INITIAL_STATE();
     state.isEditMode = true;
@@ -204,12 +189,12 @@ async function openEditLessonModal(lessonId) {
     try {
         lessonData = await getLessonFullData(lessonId);
         if (!lessonData) {
-            releaseModalGuard();
+            window.modals.releaseGuard();
             showToast('الدرس غير موجود', 'error');
             return;
         }
     } catch (err) {
-        releaseModalGuard();
+        window.modals.releaseGuard();
         console.error('فشل تحميل بيانات الدرس:', err);
         showToast('تعذر تحميل بيانات الدرس', 'error');
         return;
@@ -241,7 +226,7 @@ async function openAddUnitModal(defaultContext = null) {
         showToast('ليس لديك صلاحية لإضافة وحدات', 'error');
         return;
     }
-    if (!acquireModalGuard()) return;
+    if (!window.modals.acquireGuard()) return;
 
     await ensureLessonStyles();
 
@@ -249,13 +234,14 @@ async function openAddUnitModal(defaultContext = null) {
         title: 'إضافة وحدة / باب جديد',
         html: buildUnitFormHTML(),
         size: 'medium',
+        variant: 'form',
         rtl: true,
         buttons: [
             { text: 'إلغاء', role: 'cancel', type: 'secondary' },
             { text: 'إنشاء الوحدة', role: 'confirm', type: 'primary' }
         ],
         onOpen: (modalInstance) => {
-            releaseModalGuard();
+            window.modals.releaseGuard();
             const user = getCurrentUser();
             fillUnitForm(modalInstance.element, {
                 stage: defaultContext?.stage || user?.stage,
@@ -263,7 +249,7 @@ async function openAddUnitModal(defaultContext = null) {
                 semester: defaultContext?.semester
             });
         },
-        onClose: () => releaseModalGuard(),
+        onClose: () => window.modals.releaseGuard(),
         onConfirm: async (modalInstance) => {
             const form = modalInstance.element.querySelector('#unit-form');
             if (!form) return false;
@@ -294,7 +280,7 @@ async function openEditUnitModal(unit) {
         return;
     }
     if (!unit?.id) return;
-    if (!acquireModalGuard()) return;
+    if (!window.modals.acquireGuard()) return;
 
     await ensureLessonStyles();
 
@@ -302,16 +288,17 @@ async function openEditUnitModal(unit) {
         title: 'تعديل الوحدة',
         html: buildUnitFormHTML(),
         size: 'medium',
+        variant: 'form',
         rtl: true,
         buttons: [
             { text: 'إلغاء', role: 'cancel', type: 'secondary' },
             { text: 'حفظ التعديلات', role: 'confirm', type: 'primary' }
         ],
         onOpen: (modalInstance) => {
-            releaseModalGuard();
+            window.modals.releaseGuard();
             fillUnitForm(modalInstance.element, unit);
         },
-        onClose: () => releaseModalGuard(),
+        onClose: () => window.modals.releaseGuard(),
         onConfirm: async (modalInstance) => {
             const form = modalInstance.element.querySelector('#unit-form');
             if (!form) return false;
@@ -378,6 +365,7 @@ function openMoveLessonModal(lessonId) {
                 </div>
             </div>`,
         size: 'small',
+        variant: 'form',
         rtl: true,
         buttons: [{ text: 'إغلاق', role: 'cancel', type: 'secondary' }],
         onOpen: (modal) => {
@@ -417,7 +405,6 @@ function confirmDeleteLesson(lessonId) {
         onConfirm: async () => {
             try {
                 await deleteLesson(lessonId, true);
-                // الامتحان المرتبط ينتقل للمهملات مع الدرس حتى لا يبقى امتحان يتيم
                 try {
                     const linked = await getExamByLessonId(lessonId);
                     if (linked?.id) {
@@ -444,6 +431,7 @@ function openPreviewModal() {
         title: 'مراجعة الدرس قبل الحفظ',
         html: buildPreviewHTML(),
         size: 'medium',
+        variant: 'form',
         rtl: true,
         buttons: [
             { text: 'تعديل البيانات', role: 'secondary', type: 'outline', handler: () => showLessonMetaModal() },
@@ -466,7 +454,6 @@ function openPreviewModal() {
                     EventBus.emit('lesson:created', { lessonId });
                 }
 
-                // الامتحان المرتبط يُفتح بعد إغلاق هذه النافذة تماماً (نفس تسلسل نظام الامتحانات)
                 if (wantsExam) {
                     modalInstance.close(null, () => openLinkedExamEditor(lessonId, examContext));
                     return false;
@@ -871,7 +858,6 @@ const updateUnitsDropdown = async () => {
     const grade = gradeSelect?.value;
     const semester = semesterSelect?.value;
 
-    // الوحدة تعتمد على المرحلة والصف فقط، والفصل اختياري لتضييق النتائج
     if (!stage || !grade) {
         unitSelect.innerHTML = '<option value="">اختر المرحلة والصف أولاً</option>';
         const hintEl = container.querySelector('#units-hint');
@@ -996,7 +982,6 @@ async function saveNewLesson() {
     return await createLesson(lessonData);
 }
 
-// يُستدعى بعد إغلاق نافذة المعاينة تماماً، وبيانات الدرس تُملأ تلقائياً
 async function openLinkedExamEditor(lessonId, meta) {
     try {
         const manager = window.examManager || await import('../exams/exam-manager.js');
@@ -1026,7 +1011,6 @@ async function fetchUnitsForSelect(stage = '', grade = '', semester = '') {
 
         let units = await getUnits(options);
 
-        // الوحدات تُفلتر بالمرحلة والصف فقط؛ إن رجعت فاضية مع فلتر فصل نعيد المحاولة بدونه
         if (units.length === 0 && options.semester) {
             const { semester: _drop, ...withoutSemester } = options;
             units = await getUnits(withoutSemester);
@@ -1075,7 +1059,6 @@ export {
     confirmDeleteLesson
 };
 
-// تعريض عام للاستخدام من lessons.js
 window.lessonManager = {
     openAddLessonModal,
     openEditLessonModal,

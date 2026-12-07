@@ -1,13 +1,4 @@
-/**
- * 🔖 views/saved/saved.js - مدير صفحة الدروس المحفوظة v5.0.0
- * ============================================================================
- * 📝 المسؤولية: عرض الدروس التي حفظها المستخدم (المفضلة) في صفحة مستقلة.
- * ✅ متوافق مع router (initializePage / cleanupPage)
- * ✅ يقرأ المفضلة من نفس مصدر lessons.js (الجلسة ثم localStorage) ويزامنها عبر api.js
- * ✅ جلب الدروس دفعة واحدة (getLessonsByIds) مع استبعاد المهملات والامتحانات
- * ✅ RTL كامل، بحث فوري، ترتيب، إزالة من المحفوظات بحركة سلسة
- * ============================================================================
- */
+/* views/saved/saved.js | 🔖 views/saved/saved.js - مدير صفحة الدروس المحفوظة | الإصدار 5.0.0 */
 
 import * as Session from '../../js/core/session.js';
 import { getLessonsByIds, getUserProgress, syncUserFavorites } from '../../js/core/api.js';
@@ -93,7 +84,6 @@ function canAccessLesson(lesson) {
 
 // ==== التهيئة والتنظيف ====
 export async function initializePage(container) {
-    // الـ router يعيد استخدام نفس الحاوية، لذا ننظّف أي حالة سابقة دائماً
     if (state.initialized || state.container) cleanupPage();
 
     const self = state;
@@ -157,7 +147,6 @@ function setFavorites(favorites) {
     try {
         if (state.currentUser) state.currentUser.favorites = favorites;
     } catch {
-        // كائن الجلسة للقراءة فقط — يُحدَّث عبر updateSessionUser
     }
 }
 

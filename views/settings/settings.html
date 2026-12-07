@@ -1,114 +1,112 @@
-<!-- ====== صفحة الإعدادات - الإصدار 5.0.0 ====== -->
+<!-- views/settings/settings.html | هيكل صفحة الإعدادات. | الإصدار 5.0.0 -->
+<!-- ==== صفحة الإعدادات - الإصدار 5.0.0 ==== -->
 <div class="page-content settings-page" data-page="settings">
   <h1 class="st-sr-only">الإعدادات - منصة بيولوجست</h1>
 
   <div class="container st-container">
 
-    <!-- ====== رأس الصفحة ====== -->
+    <!-- ==== رأس الصفحة ==== -->
     <header class="st-header">
       <h2 class="st-title"><i class="fas fa-cog" aria-hidden="true"></i> الإعدادات</h2>
       <p class="st-subtitle">خصّص تجربتك على المنصة حسب احتياجاتك</p>
     </header>
 
-    <!-- ====== شريط التبويبات ====== -->
-    <div class="st-tabs" role="tablist" aria-label="أقسام الإعدادات">
-      <button type="button" class="st-tab is-active" id="st-tab-profile" role="tab" data-tab="profile" aria-selected="true" aria-controls="st-pane-profile" aria-label="الملف الشخصي">
-        <i class="fas fa-user" aria-hidden="true"></i><span>الملف الشخصي</span>
+    <!-- ==== شريط الأقسام ==== -->
+    <nav class="st-tabs" role="tablist" aria-label="أقسام الإعدادات">
+      <button type="button" class="st-tab is-active" id="st-tab-account" role="tab" data-tab="account" aria-selected="true" aria-controls="st-pane-account">
+        <i class="fas fa-user" aria-hidden="true"></i><span>حسابي</span>
       </button>
-      <button type="button" class="st-tab" id="st-tab-avatar" role="tab" data-tab="avatar" aria-selected="false" aria-controls="st-pane-avatar" aria-label="الصورة الشخصية" tabindex="-1">
-        <i class="fas fa-image" aria-hidden="true"></i><span>الصورة الشخصية</span>
+      <button type="button" class="st-tab" id="st-tab-preferences" role="tab" data-tab="preferences" aria-selected="false" aria-controls="st-pane-preferences" tabindex="-1">
+        <i class="fas fa-bell" aria-hidden="true"></i><span>الإشعارات والخصوصية</span>
       </button>
-      <button type="button" class="st-tab" id="st-tab-appearance" role="tab" data-tab="appearance" aria-selected="false" aria-controls="st-pane-appearance" aria-label="المظهر والإشعارات" tabindex="-1">
-        <i class="fas fa-palette" aria-hidden="true"></i><span>المظهر والإشعارات</span>
+      <button type="button" class="st-tab" id="st-tab-appearance" role="tab" data-tab="appearance" aria-selected="false" aria-controls="st-pane-appearance" tabindex="-1">
+        <i class="fas fa-palette" aria-hidden="true"></i><span>المظهر</span>
       </button>
-      <button type="button" class="st-tab" id="st-tab-security" role="tab" data-tab="security" aria-selected="false" aria-controls="st-pane-security" aria-label="الأمان" tabindex="-1">
+      <button type="button" class="st-tab" id="st-tab-security" role="tab" data-tab="security" aria-selected="false" aria-controls="st-pane-security" tabindex="-1">
         <i class="fas fa-lock" aria-hidden="true"></i><span>الأمان</span>
       </button>
-      <button type="button" class="st-tab" id="st-tab-advanced" role="tab" data-tab="advanced" aria-selected="false" aria-controls="st-pane-advanced" aria-label="متقدم" tabindex="-1" hidden>
-        <i class="fas fa-sliders" aria-hidden="true"></i><span>متقدم</span>
-      </button>
-    </div>
+    </nav>
 
-    <!-- ====== محتوى التبويبات ====== -->
+    <!-- ==== محتوى التبويبات ==== -->
     <div class="st-panel">
 
-      <!-- ==== تبويب الملف الشخصي ==== -->
-      <section class="st-pane" id="st-pane-profile" role="tabpanel" aria-labelledby="st-tab-profile" data-pane="profile">
-        <form id="st-profile-form" class="st-form" novalidate>
-          <div class="st-grid">
-            <div class="st-field st-field--full">
-              <label class="st-label" for="st-fullname">الاسم الكامل</label>
-              <input type="text" id="st-fullname" class="st-input" maxlength="60" autocomplete="name" required>
-              <small class="st-error" role="alert" data-error-for="st-fullname"></small>
-            </div>
-
-            <div class="st-field">
-              <label class="st-label" for="st-email">البريد الإلكتروني</label>
-              <input type="email" id="st-email" class="st-input st-input--ltr" placeholder="example@domain.com" autocomplete="email">
-              <small class="st-hint">اختياري</small>
-              <small class="st-error" role="alert" data-error-for="st-email"></small>
-            </div>
-
-            <div class="st-field">
-              <label class="st-label" for="st-phone">رقم الهاتف</label>
-              <input type="tel" id="st-phone" class="st-input st-input--ltr" disabled readonly>
-              <small class="st-hint">رقم الهاتف هو معرّف الدخول ولا يُعدَّل من هنا</small>
-            </div>
-
-            <div class="st-field">
-              <label class="st-label" for="st-age">العمر</label>
-              <input type="number" id="st-age" class="st-input" min="10" max="80" inputmode="numeric">
-              <small class="st-error" role="alert" data-error-for="st-age"></small>
-            </div>
-
-            <div class="st-field">
-              <label class="st-label" for="st-gender">الجنس</label>
-              <select id="st-gender" class="st-input" disabled>
-                <option value="male">ذكر</option>
-                <option value="female">أنثى</option>
-              </select>
-            </div>
-
-            <!-- ==== حقول الطالب ==== -->
-            <div class="st-field" data-student-only hidden>
-              <label class="st-label" for="st-stage">المرحلة الدراسية</label>
-              <select id="st-stage" class="st-input">
-                <option value="إعدادي">المرحلة الإعدادية</option>
-                <option value="ثانوي">المرحلة الثانوية</option>
-              </select>
-            </div>
-
-            <div class="st-field" data-student-only hidden>
-              <label class="st-label" for="st-grade">الصف الدراسي</label>
-              <select id="st-grade" class="st-input">
-                <option value="1">الأول</option>
-                <option value="2">الثاني</option>
-                <option value="3">الثالث</option>
-              </select>
-            </div>
-
-            <p class="st-note st-field--full" data-student-only hidden>
-              تغيير المرحلة أو الصف يغيّر الدروس والامتحانات المعروضة لك.
-            </p>
-          </div>
-
-          <div class="st-actions">
-            <button type="submit" class="st-btn st-btn--primary" id="st-profile-save">حفظ التغييرات</button>
-          </div>
-        </form>
-      </section>
-
-      <!-- ==== تبويب الصورة الشخصية ==== -->
-      <section class="st-pane" id="st-pane-avatar" role="tabpanel" aria-labelledby="st-tab-avatar" data-pane="avatar" hidden>
-        <div class="st-avatar">
+      <!-- ==== قسم حسابي: الصورة + البيانات في مكان واحد ==== -->
+      <section class="st-pane" id="st-pane-account" role="tabpanel" aria-labelledby="st-tab-account" data-pane="account">
+        <div class="st-profile-head">
           <div class="st-avatar-slot" id="st-avatar-slot"></div>
-          <p class="st-avatar-name" id="st-avatar-name"></p>
-          <p class="st-avatar-job" id="st-avatar-job"></p>
-          <button type="button" class="st-btn st-btn--secondary" id="st-avatar-change">
-            <i class="fas fa-user-pen" aria-hidden="true"></i> تغيير الصورة
-          </button>
-          <p class="st-hint" id="st-avatar-hint">تظهر صورتك في ملفك الشخصي وفي تعليقاتك</p>
+          <div class="st-profile-head-text">
+            <p class="st-avatar-name" id="st-avatar-name"></p>
+            <p class="st-avatar-job" id="st-avatar-job"></p>
+            <button type="button" class="st-btn st-btn--secondary st-btn--sm" id="st-avatar-change">
+              <i class="fas fa-user-pen" aria-hidden="true"></i> تغيير الصورة
+            </button>
+            <small class="st-hint" id="st-avatar-hint"></small>
+          </div>
         </div>
+
+        <h3 class="st-section-title">البيانات الشخصية</h3>
+        <form id="st-profile-form" class="st-form" novalidate>
+            <div class="st-grid">
+              <div class="st-field st-field--full">
+                <label class="st-label" for="st-fullname">الاسم الكامل</label>
+                <input type="text" id="st-fullname" class="st-input" maxlength="60" autocomplete="name" required>
+                <small class="st-error" role="alert" data-error-for="st-fullname"></small>
+              </div>
+
+              <div class="st-field">
+                <label class="st-label" for="st-email">البريد الإلكتروني</label>
+                <input type="email" id="st-email" class="st-input st-input--ltr" placeholder="example@domain.com" autocomplete="email">
+                <small class="st-hint">اختياري</small>
+                <small class="st-error" role="alert" data-error-for="st-email"></small>
+              </div>
+
+              <div class="st-field">
+                <label class="st-label" for="st-phone">رقم الهاتف</label>
+                <input type="tel" id="st-phone" class="st-input st-input--ltr" disabled readonly>
+                <small class="st-hint">رقم الهاتف هو معرّف الدخول ولا يُعدَّل من هنا</small>
+              </div>
+
+              <div class="st-field">
+                <label class="st-label" for="st-age">العمر</label>
+                <input type="number" id="st-age" class="st-input" min="10" max="80" inputmode="numeric">
+                <small class="st-error" role="alert" data-error-for="st-age"></small>
+              </div>
+
+              <div class="st-field">
+                <label class="st-label" for="st-gender">الجنس</label>
+                <select id="st-gender" class="st-input" disabled>
+                  <option value="male">ذكر</option>
+                  <option value="female">أنثى</option>
+                </select>
+              </div>
+
+              <!-- ==== حقول الطالب ==== -->
+              <div class="st-field" data-student-only hidden>
+                <label class="st-label" for="st-stage">المرحلة الدراسية</label>
+                <select id="st-stage" class="st-input">
+                  <option value="إعدادي">المرحلة الإعدادية</option>
+                  <option value="ثانوي">المرحلة الثانوية</option>
+                </select>
+              </div>
+
+              <div class="st-field" data-student-only hidden>
+                <label class="st-label" for="st-grade">الصف الدراسي</label>
+                <select id="st-grade" class="st-input">
+                  <option value="1">الأول</option>
+                  <option value="2">الثاني</option>
+                  <option value="3">الثالث</option>
+                </select>
+              </div>
+
+              <p class="st-note st-field--full" data-student-only hidden>
+                تغيير المرحلة أو الصف يغيّر الدروس والامتحانات المعروضة لك.
+              </p>
+            </div>
+
+            <div class="st-actions">
+              <button type="submit" class="st-btn st-btn--primary" id="st-profile-save">حفظ التغييرات</button>
+            </div>
+          </form>
       </section>
 
       <!-- ==== تبويب المظهر والإشعارات ==== -->
@@ -140,18 +138,23 @@
               <button type="button" class="st-swatch" role="radio" aria-checked="false" data-color="purple" aria-label="بنفسجي"></button>
               <button type="button" class="st-swatch" role="radio" aria-checked="false" data-color="orange" aria-label="برتقالي"></button>
             </div>
+            <small class="st-hint" id="st-color-name"></small>
           </fieldset>
 
           <fieldset class="st-group">
-            <legend class="st-label">الإشعارات</legend>
-            <label class="st-switch-row" for="st-notifications">
-              <span class="st-switch-text">
-                <span class="st-switch-title">إشعارات المنصة</span>
-                <small class="st-hint">إظهار إشعارات المنصة داخل التطبيق</small>
-              </span>
-              <input type="checkbox" id="st-notifications" class="st-switch-input" role="switch">
-              <span class="st-switch-ui" aria-hidden="true"></span>
-            </label>
+            <legend class="st-label">تأثيرات الخلفية</legend>
+            <div class="st-segment" role="radiogroup" aria-label="تأثيرات الخلفية" id="st-fx-group">
+              <button type="button" class="st-segment-btn" role="radio" aria-checked="false" data-fx="auto">
+                <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>تلقائي</span>
+              </button>
+              <button type="button" class="st-segment-btn" role="radio" aria-checked="false" data-fx="light">
+                <i class="fas fa-feather" aria-hidden="true"></i><span>خفيفة</span>
+              </button>
+              <button type="button" class="st-segment-btn" role="radio" aria-checked="false" data-fx="off">
+                <i class="fas fa-ban" aria-hidden="true"></i><span>إيقاف</span>
+              </button>
+            </div>
+            <small class="st-hint">الوضع الخفيف والإيقاف يوفران البطارية ويناسبان الأجهزة الضعيفة</small>
           </fieldset>
 
         </div>
@@ -207,20 +210,53 @@
         </div>
       </section>
 
-      <!-- ==== تبويب متقدم (للمعلم والمشرف) ==== -->
-      <section class="st-pane" id="st-pane-advanced" role="tabpanel" aria-labelledby="st-tab-advanced" data-pane="advanced" hidden>
+      <!-- ==== قسم الإشعارات والخصوصية ==== -->
+      <section class="st-pane" id="st-pane-preferences" role="tabpanel" aria-labelledby="st-tab-preferences" data-pane="preferences" hidden>
         <div class="st-form">
+
           <fieldset class="st-group">
-            <legend class="st-label">الخصوصية والعرض</legend>
-            <label class="st-switch-row" for="st-show-sensitive">
-              <span class="st-switch-text">
-                <span class="st-switch-title">إظهار بيانات المستخدمين الكاملة</span>
-                <small class="st-hint">عرض أرقام الهواتف والبريد الإلكتروني دون إخفاء عند فتح ملفات الطلاب</small>
-              </span>
-              <input type="checkbox" id="st-show-sensitive" class="st-switch-input" role="switch">
-              <span class="st-switch-ui" aria-hidden="true"></span>
-            </label>
+            <legend class="st-label">تنبيهات الإشعارات الجديدة</legend>
+            <div class="st-switch-list">
+              <label class="st-switch-row" for="st-notif-enabled">
+                <span class="st-switch-text">
+                  <span class="st-switch-title">تنبيه عند وصول إشعار جديد</span>
+                  <small class="st-hint">يشمل الصوت والتنبيه الصوتي لقارئ الشاشة. عدّاد الإشعارات يبقى ظاهرًا دائمًا</small>
+                </span>
+                <input type="checkbox" id="st-notif-enabled" class="st-switch-input" role="switch">
+                <span class="st-switch-ui" aria-hidden="true"></span>
+              </label>
+              <label class="st-switch-row" for="st-notif-sound">
+                <span class="st-switch-text">
+                  <span class="st-switch-title">صوت الإشعار</span>
+                  <small class="st-hint">نغمة قصيرة عند وصول إشعار جديد أثناء استخدام المنصة</small>
+                </span>
+                <input type="checkbox" id="st-notif-sound" class="st-switch-input" role="switch">
+                <span class="st-switch-ui" aria-hidden="true"></span>
+              </label>
+            </div>
           </fieldset>
+
+          <fieldset class="st-group" id="st-notif-types-group">
+            <legend class="st-label">أنواع الإشعارات</legend>
+            <small class="st-hint">أوقف التنبيه لنوع معيّن. ستظل الإشعارات موجودة في صفحة الإشعارات</small>
+            <div class="st-switch-list" id="st-notif-types"></div>
+          </fieldset>
+
+          <fieldset class="st-group" data-staff-only hidden>
+            <legend class="st-label">الخصوصية والعرض</legend>
+            <div class="st-switch-list">
+              <label class="st-switch-row" for="st-show-sensitive">
+                <span class="st-switch-text">
+                  <span class="st-switch-title">إظهار بيانات المستخدمين كاملة</span>
+                  <small class="st-hint">عرض أرقام الهواتف والبريد الإلكتروني دون إخفاء عند فتح ملفات الطلاب</small>
+                </span>
+                <input type="checkbox" id="st-show-sensitive" class="st-switch-input" role="switch">
+                <span class="st-switch-ui" aria-hidden="true"></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <p class="st-note" id="st-sync-note">تُحفظ هذه التفضيلات على جهازك وعلى حسابك، فتظهر كما هي عند الدخول من جهاز آخر.</p>
         </div>
       </section>
 

@@ -1,4 +1,4 @@
-/* القائمة الجانبية ومكوّناتها وقائمة الإضافة السريعة - v5.0.0 */
+/* css/layout/drawer.css | القائمة الجانبية ومكوّناتها وقائمة الإضافة السريعة | الإصدار 5.0.0 */
 
 /* ==== 1. الخلفية المعتمة ==== */
 
@@ -1253,7 +1253,6 @@ body.drawer-open {
 }
 
 /* ==== 24. وضع القائمة المنبثقة على الكمبيوتر ==== */
-/* نفس الشرط في variables.css و navbar.css و navbar.js و drawer.js */
 
 @media (min-width: 992px) and (hover: hover) and (pointer: fine) {
   body.drawer-open {
@@ -1261,7 +1260,6 @@ body.drawer-open {
     overscroll-behavior: auto;
   }
 
-  /* طبقة شفافة تلتقط النقر خارج القائمة وتترك الشريط العلوي شغالًا */
   .sidebar-overlay {
     top: var(--navbar-height);
     background-color: transparent;
@@ -1305,7 +1303,6 @@ body.drawer-open {
       visibility 0s linear 0s;
   }
 
-  /* اللوجو وزر الإغلاق غير لازمين: الشعار في الشريط العلوي، والإغلاق بـ Esc أو النقر خارج القائمة */
   .sidebar-topbar {
     display: none;
   }
@@ -1314,7 +1311,6 @@ body.drawer-open {
     padding: var(--space-4) var(--space-4) var(--space-2);
   }
 
-  /* الهيدر المضغوط: الأفاتار بجانب الاسم */
   .sidebar-user {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -1343,7 +1339,6 @@ body.drawer-open {
     transition: none;
   }
 
-  /* القائمة تظهر فورًا بدون تتابع */
   .sidebar-menu-item {
     opacity: 1;
     transform: none;
